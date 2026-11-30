@@ -298,7 +298,8 @@
                 { created_at: '2018-10-06T00:00:00Z', name: 'md-page', html_url: 'https://github.com/1kaiser/md-page', fork: true },
                 { created_at: '2019-08-13T00:00:00Z', name: 'SETSM', html_url: 'https://github.com/1kaiser/SETSM', fork: true },
                 { created_at: '2021-01-25T00:00:00Z', name: 'colmap-Google-colab', html_url: 'https://github.com/1kaiser/colmap-Google-colab', fork: false },
-                { created_at: '2021-11-15T16:07:51Z', name: 'proccessing_sketches', html_url: 'https://github.com/1kaiser/proccessing_sketches', fork: false, description: 'Generative Processing 3 & p5.js Colab sketches' },
+                { created_at: '2021-11-15T16:07:51Z', name: 'proccessing_sketches', html_url: 'https://github.com/1kaiser/proccessing_sketches', fork: false, has_pages: true, description: 'Generative Processing 3 & p5.js Colab sketches' },
+                { created_at: '2022-03-13T00:00:00Z', name: 'Positive', html_url: 'https://github.com/1kaiser/Positive', fork: false, has_pages: true, description: 'WhatDoesItMean.com Analysis Timeline & E-Means Knowledge Graph' },
                 { created_at: '2022-07-22T00:00:00Z', name: 'instant-ngp', html_url: 'https://github.com/1kaiser/instant-ngp', fork: true },
                 { created_at: '2023-06-04T00:00:00Z', name: 'Parvati_track_analysis', html_url: 'https://github.com/1kaiser/Parvati_track_analysis', fork: false },
                 { created_at: '2024-03-05T00:00:00Z', name: 'nerf-keras-jax', html_url: 'https://github.com/1kaiser/nerf-keras-jax', fork: false },
@@ -357,6 +358,7 @@
                         name: repo.name,
                         url: repo.html_url || repo.url || '',
                         fork: Boolean(repo.fork),
+                        hasPages: Boolean(repo.has_pages),
                         dateStr: dayStr,
                         description: repo.description || ''
                     });
@@ -816,10 +818,13 @@
 
                         a.on('mouseover', (event) => {
                             const desc = repo.description ? `<br><span style="color:#cbd5e1;">${repo.description}</span>` : '';
+                            const pagesNote = repo.hasPages && repo.name !== '1kaiser.github.io'
+                                ? `<br><span style="color:#4ade80;">Live demo available: 1kaiser.github.io/${repo.name}/</span>`
+                                : '';
                             const gapInfo = d.idx > 0 && rIdx === 0 ? `<br>Gap from previous: ${formatGapLabel(d.gapDays)}` : '';
                             tooltip.style('opacity', 1).html(
                                 `<strong>${repo.name}</strong> (${repo.fork ? 'Fork' : 'Source'})<br>` +
-                                `${repo.dateStr}${gapInfo}${desc}<br><em>Click to open on GitHub</em>`
+                                `${repo.dateStr}${gapInfo}${desc}${pagesNote}<br><em>Click to open on GitHub</em>`
                             );
                         }).on('mousemove', (event) => {
                             tooltip.style('left', `${Math.min(window.innerWidth - 310, event.clientX + 14)}px`)

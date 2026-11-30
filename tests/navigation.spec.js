@@ -65,7 +65,8 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/llm-wordgraph-exact/',
     '/TextGraph/',
     '/wordy/',
-    '/proccessing_sketches/'
+    '/proccessing_sketches/',
+    '/Positive/'
   ];
 
   for (const href of expectedHrefs) {
@@ -358,7 +359,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
   }
 });
 
-test('all 7 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
+test('all 8 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
   test.skip(!RUN_SUBREPOS, 'Skipped on local-only HTTP server unless BASE_URL=https://1kaiser.github.io');
   await stubHeavyWeights(page);
 
@@ -385,6 +386,15 @@ test('all 7 linked sub-repository GitHub Pages deployments (live)', async ({ pag
       await expect(page.locator('#refs-modal')).toBeVisible();
       await expect(page.locator('#refs-modal')).toContainText('Processing');
       await page.keyboard.press('Escape');
+    }},
+    { path: '/Positive/', checkRef: async () => {
+      await page.waitForFunction(() => (document.getElementById('visible-counter')?.textContent || '').includes('4884'), null, { timeout: 25000 });
+      const bodyText = await page.evaluate(() => document.body.innerText);
+      expect(bodyText).not.toMatch(/QAnon\.pub|qresearch|google_feedback/i);
+      await page.locator('#kg-fold summary').click();
+      await expect(page.locator('#kg-fold summary')).toContainText('7 Clusters');
+      await page.locator('#refs-fold summary').click();
+      await expect(page.locator('#refs-fold')).toContainText('EmbeddingGemma-2');
     }}
   ];
 
