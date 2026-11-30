@@ -113,9 +113,30 @@ window.ModelCache = (function () {
     });
   }
 
+  function registerBlob(virtualUrl, blob) {
+    var key = normalizeKey(virtualUrl);
+    if (blobUrls.has(key)) {
+      try {
+        URL.revokeObjectURL(blobUrls.get(key));
+      } catch (e) {}
+    }
+    var objectUrl = URL.createObjectURL(blob);
+    blobUrls.set(key, objectUrl);
+    if (typeof window.caches !== "undefined") {
+      caches
+        .open(CACHE_NAME)
+        .then(function (cache) {
+          persistInBackground(cache, key, blob);
+        })
+        .catch(function () {});
+    }
+    return objectUrl;
+  }
+
   return {
     getBlobUrl: getBlobUrl,
     loadInto: loadInto,
+    registerBlob: registerBlob,
     prefetch: function (url, priority) { return getBlobUrl(url, priority); }
   };
 })();

@@ -169,6 +169,8 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await expect(page.locator('#references-modal')).toBeVisible();
       await expect(page.locator('#references-modal')).toContainText('Spencer');
       await expect(page.locator('#references-modal')).toContainText('Gielis');
+      await expect(page.locator('#references-modal')).toContainText('Crane');
+      await expect(page.locator('#references-modal')).toContainText('@jax-js/jax');
       await page.locator('#btn-references-close').click();
       await expect(page.locator('#references-modal')).toBeHidden();
 
@@ -182,21 +184,94 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       expect(await page.locator('#models-drawer .drawer-item').count()).toBe(18);
       await page.keyboard.press('Escape');
       await expect(page.locator('#models-drawer')).toBeHidden();
+      await expect(page.locator('#bg-scan-select option')).toHaveCount(18);
 
-      // Verify deep-linked Gallery model + 3D Sun-Path + Supershapes Star preset
+      // Verify 5 superseded legacy Marsh duplicates are hidden by default & revealed via #chk-show-legacy
+      const legacyNames = ['Daylight Room', '3D Shading', 'Heat Balance', 'Weather Data', 'Poly 3D'];
+      for (const name of legacyNames) {
+        await expect(page.locator(`.tool-btn[data-tool-name="${name}"]`)).toHaveCount(0);
+      }
+      await page.locator('#chk-show-legacy').check();
+      for (const name of legacyNames) {
+        await expect(page.locator(`.tool-btn[data-tool-name="${name}"]`)).toHaveCount(1);
+      }
+      await page.locator('#chk-show-legacy').uncheck();
+      for (const name of legacyNames) {
+        await expect(page.locator(`.tool-btn[data-tool-name="${name}"]`)).toHaveCount(0);
+      }
+
+      // Verify deep-linked Gallery model + 3D Sun-Path (with explicit TZ + DesktopState persistence)
       await page.goto(BASE_URL + '/desktop/desktop.html?model=momos&tool=sunpath', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#stage-hud-meta')).toContainText('Draco/GLB', { timeout: IS_LIVE ? 95000 : 30000 });
       await page.locator('#sp-preset-delhi').click();
+      await expect(page.locator('#sp-tz')).toHaveValue('5.5');
       const spTxt = await page.locator('#sp-info').innerText();
+      expect(spTxt).toContain('UTC+5.5');
       const altMatch = spTxt.match(/Alt:\s*([\d.]+)/);
       expect(altMatch && parseFloat(altMatch[1])).toBeGreaterThan(75);
 
+      // Close and reopen 3D Sun-Path to verify DesktopState localStorage persistence
+      await page.locator('#btn-native-close').click();
+      await page.locator('.tool-btn[data-tool-name="3D Sun-Path"]').click();
+      await expect(page.locator('#sp-tz')).toHaveValue('5.5');
+      await expect(page.locator('#sp-lat')).toHaveValue('28.5');
+      await page.locator('#btn-native-close').click();
+
+      // Verify Marsh Gen-2 JSURL sync (Shading Box) & Gen-3 URL param sync (Polyhedra 2.0) + Gen-1 Copy JSON
+      await page.locator('.cat-toggle', { hasText: 'Shading' }).click();
+      await page.locator('.tool-btn[data-tool-name="Shading Box"]').click();
+      const shadingSrc = await page.locator('#tool-frame').getAttribute('src');
+      expect(shadingSrc).toContain('?shadingData=');
+      await expect(page.locator('#btn-copy-marsh-json')).toBeHidden();
+      await page.locator('#btn-overlay-close').click();
+
+      await page.locator('.tool-btn[data-tool-name="2D Sun-Path"]').click();
+      await expect(page.locator('#btn-copy-marsh-json')).toBeVisible();
+      await page.locator('#btn-overlay-close').click();
+
       await page.locator('.cat-toggle', { hasText: '3D Geometry' }).click();
-      await page.locator('.tool-btn', { hasText: 'Supershapes' }).click();
+      await page.locator('.tool-btn[data-tool-name="Polyhedra 2.0"]').click();
+      const polySrc = await page.locator('#tool-frame').getAttribute('src');
+      expect(polySrc).toContain('lat=28.5');
+      expect(polySrc).toContain('tz=5.5');
+      await page.locator('#btn-overlay-close').click();
+
+      // Verify Supershapes Star preset & Pin to Stage (18 -> 19 options in #bg-scan-select)
+      await page.locator('.tool-btn[data-tool-name="Supershapes"]').click();
       await page.locator('.np-preset-btn', { hasText: 'Star' }).click();
       expect(await page.locator('#ss-n1').inputValue()).toBe('0.3');
       expect(await page.locator('#ss-n2').inputValue()).toBe('1.7');
       expect(await page.locator('#ss-n3').inputValue()).toBe('1.7');
+      await page.locator('#btn-ss-pin').click();
+      await expect(page.locator('#bg-scan-select option')).toHaveCount(19, { timeout: 15000 });
+      await expect(page.locator('#stage-hud-meta')).toContainText('Custom GLB', { timeout: 15000 });
+      await page.locator('#btn-native-close').click();
+
+      // Restore momos on stage and exercise all 4 native @jax-js/jax GPU/WASM tools
+      await page.locator('#bg-scan-select').selectOption('model:momos');
+      await expect(page.locator('#stage-hud-meta')).toContainText('Draco/GLB', { timeout: IS_LIVE ? 95000 : 30000 });
+
+      await page.locator('.cat-toggle', { hasText: 'JAX-JS ML' }).click();
+      await page.locator('.tool-btn[data-tool-name="Point-Cloud PCA & Level"]').click();
+      await expect(page.locator('#jax-pca-info')).toContainText('Device:', { timeout: 45000 });
+      await expect(page.locator('#jax-pca-info')).toContainText('PC1:');
+      await page.locator('#jax-pca-level').click();
+      await expect(page.locator('#jax-pca-info')).toContainText('OBB:', { timeout: 30000 });
+      await page.locator('#jax-pca-reset').click();
+      await expect(page.locator('#jax-pca-info')).toContainText('OBB:', { timeout: 30000 });
+
+      await page.locator('.tool-btn[data-tool-name="GPU Solar Insolation"]').click();
+      await expect(page.locator('#jax-ins-info')).toContainText('Peak:', { timeout: 45000 });
+      await page.locator('#jax-ins-restore').click();
+      await expect(page.locator('#jax-ins-info')).toContainText('Restored');
+
+      await page.locator('.tool-btn[data-tool-name="Geodesics in Heat"]').click();
+      await expect(page.locator('#jax-geo-info')).toContainText('Span', { timeout: 45000 });
+
+      await page.locator('.tool-btn[data-tool-name="Solar Form Optimizer"]').click();
+      await page.locator('#jax-opt-step').click();
+      await expect(page.locator('#jax-opt-info')).toHaveText(/Step\s+1[\s\S]*Loss:\s*-?\d+\.\d+/, { timeout: 45000 });
+      await page.locator('#btn-native-close').click();
     }
 
     if (item.path.startsWith('/desktop/potree/')) {

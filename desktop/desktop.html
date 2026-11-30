@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="data:,">
     <title>3D Desktop — Kaiser Roy</title>
-    <link rel="stylesheet" href="desktop.css?v=2">
+    <link rel="stylesheet" href="desktop.css?v=3">
 </head>
 <body>
 
@@ -27,6 +27,11 @@
             <input id="sidebar-search" type="text" placeholder="Search tools…" autocomplete="off">
         </div>
         <div id="sidebar-cats"></div>
+        <div id="sidebar-footer">
+            <label title="Show 5 older Marsh tools superseded by newer counterparts">
+                <input type="checkbox" id="chk-show-legacy"> Show legacy duplicates (5)
+            </label>
+        </div>
     </div>
 
     <!-- Bottom-center stage telemetry HUD -->
@@ -35,6 +40,14 @@
         <span id="stage-hud-title">Initializing…</span>
         <span id="stage-hud-meta"></span>
         <button id="btn-stage-reset" type="button" title="Reset camera view">Reset View</button>
+        <button id="btn-stage-ar" type="button" title="Preview active stage model in AR / model-viewer">AR View</button>
+    </div>
+
+    <!-- Drag-and-drop overlay -->
+    <div id="stage-dropzone" class="hidden" aria-hidden="true">
+        <div class="dropzone-card">
+            Drop <code>.GLB</code>, <code>.GLTF</code>, <code>.OBJ</code>, <code>.STL</code>, <code>.PLY</code>, or <code>PD.Shape .JSON</code> to load onto 3D Stage
+        </div>
     </div>
 
     <!-- In-room Model & Scan Drawer -->
@@ -45,6 +58,11 @@
                 <a href="../index.html" id="btn-drawer-gallery">Full Gallery &nearr;</a>
                 <button id="btn-drawer-close" type="button" aria-label="Close models drawer">&times;</button>
             </div>
+        </div>
+        <div id="models-drawer-actions">
+            <button id="btn-import-model" type="button" title="Import local GLB, GLTF, OBJ, STL, PLY, or PD.Shape JSON">+ Import File</button>
+            <button id="btn-paste-pdshape" type="button" title="Paste Polyhedra 2.0 PD.Shape JSON from clipboard">Paste PD.Shape</button>
+            <input id="file-import-model" type="file" accept=".glb,.gltf,.obj,.stl,.ply,.json" hidden>
         </div>
         <div id="models-drawer-search-wrap">
             <input id="models-drawer-search" type="text" placeholder="Filter gallery models &amp; scans…" autocomplete="off">
@@ -60,6 +78,10 @@
                 <span id="tool-overlay-hint" class="hidden"></span>
             </div>
             <div id="tool-overlay-actions">
+                <label class="sync-toggle-lbl" title="Forward active site lat/lon/timezone and solar date/time via JSURL or query params">
+                    <input type="checkbox" id="chk-sync-iframe" checked> Sync Site/Time
+                </label>
+                <button id="btn-copy-marsh-json" class="hidden" type="button" title="Copy Marsh solar JSON to clipboard for #modal-data paste">Copy Marsh JSON</button>
                 <button id="btn-newtab" title="Open in new tab">⬡ New Tab</button>
                 <button id="btn-overlay-close" title="Close overlay (Esc)">&times;</button>
             </div>
@@ -81,19 +103,31 @@
         </div>
     </div>
 
+    <!-- AR / model-viewer modal -->
+    <div id="ar-modal" hidden>
+        <div class="ar-card">
+            <div class="ar-header">
+                <span id="ar-title">AR Preview</span>
+                <button id="ar-close" type="button" aria-label="Close AR preview">&times;</button>
+            </div>
+            <div id="ar-mount"></div>
+        </div>
+    </div>
+
     <div id="references-modal" hidden>
       <div class="ref-card">
         <div class="ref-header">
           <h2>3D Desktop References &amp; Attributions</h2>
           <button id="btn-references-close" type="button">Close</button>
         </div>
-        <ul class="ref-list">
-          <li><strong>Architectural Solar &amp; Environmental Tools (24 modules):</strong> Dr. Andrew Marsh (<a href="https://drajmarsh.bitbucket.io/" target="_blank" rel="noopener">drajmarsh.bitbucket.io</a>, <a href="https://andrewmarsh.com/" target="_blank" rel="noopener">andrewmarsh.com</a>).</li>
-          <li><strong>Browser GPU Array Kernels (6 demos):</strong> Eric Zhang, <a href="https://jax-js.com/" target="_blank" rel="noopener">jax-js</a> (<a href="https://github.com/ekzhang/jax-js" target="_blank" rel="noopener">github.com/ekzhang/jax-js</a>). Open in a dedicated New Tab for full COOP/COEP WebGPU &amp; <code>SharedArrayBuffer</code> isolation.</li>
+        <ul class="refs-list">
+          <li><strong>Architectural Solar &amp; Environmental Tools (24 modules):</strong> Dr. Andrew Marsh (<a href="https://drajmarsh.bitbucket.io/" target="_blank" rel="noopener">drajmarsh.bitbucket.io</a>, <a href="https://andrewmarsh.com/" target="_blank" rel="noopener">andrewmarsh.com</a>). Synced cleanly via JSURL / query parameters without third-party redistribution.</li>
+          <li><strong>Browser GPU ML &amp; Stage Compute (<code>@jax-js/jax@0.1.28</code>, MIT):</strong> Eric Zhang, <a href="https://jax-js.com/" target="_blank" rel="noopener">jax-js</a> (<a href="https://github.com/ekzhang/jax-js" target="_blank" rel="noopener">github.com/ekzhang/jax-js</a>) powering native Solar Insolation, Point-Cloud PCA, Geodesics in Heat, and Supershape Form Optimization, plus hosted WebGPU compute demos.</li>
+          <li><strong>Geodesics in Heat:</strong> Crane, K., Weischedel, C., &amp; Wardetzky, M. (2013), <em>Geodesics in Heat: A New Approach to Computing Distance Based on Heat Flow</em>, <em>ACM Trans. Graph.</em> 32(5), <a href="https://arxiv.org/abs/1204.6216" target="_blank" rel="noopener">arXiv:1204.6216</a>.</li>
           <li><strong>Solar Ephemeris (3D Sun-Path):</strong> Spencer, J. W. (1971), <em>Fourier series representation of the position of the Sun</em>, <em>Search</em> 2(5):172 (solar declination &amp; Equation of Time), shared via <code>js/sun-lighting.js</code>.</li>
           <li><strong>Procedural Geometry (Supershapes):</strong> Gielis, J. (2003), <em>A generic geometric transformation that unifies a wide range of natural and abstract shapes</em>, <em>Am. J. Botany</em> 90(3):333–338 (Superformula).</li>
           <li><strong>Point Cloud Measurement &amp; Reconstructions:</strong> Markus Sch&uuml;tz (2016), <a href="https://github.com/potree/potree" target="_blank" rel="noopener">Potree 2.0</a> WebGL Point Cloud Viewer (TU Wien); <a href="https://huggingface.co/datasets/kaiser-1/pi3x" target="_blank" rel="noopener">Pi3X Reconstructions</a> &amp; <a href="https://huggingface.co/datasets/1kaiser/models" target="_blank" rel="noopener">1kaiser/models</a>.</li>
-          <li><strong>3D Engine &amp; Compression:</strong> <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js r152</a> (<code>GLTFLoader</code>, <code>DRACOLoader</code>, <code>GLTFExporter</code>), <a href="https://github.com/google/draco" target="_blank" rel="noopener">Google Draco 1.5.6</a>, <a href="https://modelviewer.dev/" target="_blank" rel="noopener">Google &lt;model-viewer&gt;</a>, and shared Cache API loader (<code>js/model-cache.js</code>).</li>
+          <li><strong>3D Engine &amp; Compression:</strong> <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js r152</a> (<code>GLTFLoader</code>, <code>DRACOLoader</code>, <code>GLTFExporter</code>, <code>OBJLoader</code>, <code>STLLoader</code>, <code>PLYLoader</code>), <a href="https://github.com/google/draco" target="_blank" rel="noopener">Google Draco 1.5.6</a>, <a href="https://modelviewer.dev/" target="_blank" rel="noopener">Google &lt;model-viewer&gt;</a>, and shared Cache API loader (<code>js/model-cache.js</code>).</li>
           <li><strong>Source:</strong> <a href="https://github.com/1kaiser/1kaiser.github.io/tree/main/desktop" target="_blank" rel="noopener">1kaiser/1kaiser.github.io/desktop</a> &middot; <a href="../index.html">Main Gallery</a></li>
         </ul>
       </div>
@@ -103,13 +137,14 @@
         {
             "imports": {
                 "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
-                "three/addons/": "https://unpkg.com/three@0.152.0/examples/jsm/"
+                "three/addons/": "https://unpkg.com/three@0.152.0/examples/jsm/",
+                "@jax-js/jax": "https://esm.sh/@jax-js/jax@0.1.28"
             }
         }
     </script>
     <script src="../models/models.js"></script>
     <script src="../js/model-cache.js"></script>
     <script src="../js/sun-lighting.js"></script>
-    <script type="module" src="desktop.js?v=7"></script>
+    <script type="module" src="desktop.js?v=8"></script>
 </body>
 </html>

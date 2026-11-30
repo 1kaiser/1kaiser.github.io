@@ -3,6 +3,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import {
+  DesktopState,
+  buildSyncedToolUrl,
+  formatMarshJson,
+  parsePdShapeJson,
+} from './state-bridge.js';
+import {
+  initJaxInsolation,
+  initJaxPca,
+  initJaxGeodesics,
+  initJaxOptimize,
+} from './jax-tools.js';
 
 // ── Tool & Category Registry ───────────────────────────────────────────────
 const CATS = {
@@ -17,38 +32,42 @@ const CATS = {
 };
 
 const TOOLS = [
-  { cat: 'solar',    name: '3D Sun-Path',       native: 'sunpath',     desc: 'Live 3D sun-path dome with lat/lon/date/time controls & real shadows' },
-  { cat: 'solar',    name: '2D Sun-Path',        url: 'https://andrewmarsh.com/apps/releases/sunpath2d.html',              desc: 'Interactive 2D sun-path diagrams' },
-  { cat: 'solar',    name: 'Sun-Path Map',       url: 'https://andrewmarsh.com/apps/releases/sunpath-on-map.html',         desc: 'Sun-path arc on Google Maps' },
-  { cat: 'solar',    name: 'Earth & Sun',        url: 'https://andrewmarsh.com/apps/releases/earthsun.html',               desc: 'Full Earth-Sun orbital model' },
-  { cat: 'shading',  name: 'Shading Box',        url: 'https://drajmarsh.bitbucket.io/shading-box.html',                  desc: 'Dynamic overshadowing analysis' },
-  { cat: 'shading',  name: '3D Shading',         url: 'https://drajmarsh.bitbucket.io/shading3d.html',                    desc: '3D shading simulation' },
-  { cat: 'shading',  name: '3D Shadows',         url: 'https://drajmarsh.bitbucket.io/shadows3d.html',                    desc: '3D shadow geometry analysis' },
-  { cat: 'daylight', name: 'Daylight Box',       url: 'https://drajmarsh.bitbucket.io/daylight-box.html',                 desc: 'Real-time dynamic daylight in a room' },
-  { cat: 'daylight', name: 'Daylight Room',      url: 'https://drajmarsh.bitbucket.io/daylight-room.html',                desc: 'Room daylight simulation' },
-  { cat: 'daylight', name: 'CIE Sky',            url: 'https://drajmarsh.bitbucket.io/cie-sky.html',                      desc: 'CIE sky distribution generator' },
-  { cat: 'building', name: 'Heat Balance',       url: 'https://drajmarsh.bitbucket.io/heat-balance.html',                 desc: 'Interactive heat balance calculator' },
-  { cat: 'building', name: 'Thermal Analysis',   url: 'https://drajmarsh.bitbucket.io/thermal-analysis.html',             desc: 'Building thermal performance' },
-  { cat: 'building', name: 'Psychrometric',      url: 'https://drajmarsh.bitbucket.io/psychro-chart2d.html',              desc: 'Comfort & weather data chart' },
-  { cat: 'building', name: 'Heatmap Daily',      url: 'https://drajmarsh.bitbucket.io/heatmap-daily.html',                desc: 'Annual daily heatmap' },
-  { cat: 'weather',  name: 'Weather Data',       url: 'https://drajmarsh.bitbucket.io/weather-data.html',                 desc: '3D EnergyPlus weather visualisation' },
-  { cat: 'weather',  name: 'Data View 2D',       url: 'https://drajmarsh.bitbucket.io/data-view2d.html',                  desc: '2D weather and data charting' },
-  { cat: 'weather',  name: 'Data View 3D',       url: 'https://drajmarsh.bitbucket.io/data-view3d.html',                  desc: '3D data surface visualisation' },
-  { cat: 'weather',  name: 'Schedule Editor',    url: 'https://drajmarsh.bitbucket.io/schedule-editor.html',              desc: 'Annual hourly schedule editor' },
-  { cat: 'geometry', name: 'Supershapes',        native: 'supershapes',                                                    desc: 'Parametric 3D superform — Gielis formula with GLB export' },
-  { cat: 'geometry', name: 'Polyhedra 2.0',      url: 'https://drajmarsh.bitbucket.io/apps/2025/polyhedra/index.html',    desc: 'Mathematical polyhedra operations (2025)' },
-  { cat: 'geometry', name: 'Shape Script',       url: 'https://drajmarsh.bitbucket.io/apps/2025/shape-script/index.html', desc: 'OpenCascade JS geometry (2025)' },
-  { cat: 'geometry', name: 'Tree Generator',     url: 'https://drajmarsh.bitbucket.io/tree3d.html',                       desc: 'Procedural 3D tree generator' },
-  { cat: 'geometry', name: 'Poly 3D',            url: 'https://drajmarsh.bitbucket.io/poly3d.html',                       desc: '3D polygon viewer' },
-  { cat: 'geometry', name: '3D Text',            url: 'https://drajmarsh.bitbucket.io/text3d.html',                       desc: 'Parametric 3D text renderer' },
-  { cat: 'compute',  name: 'MNIST Training',     url: 'https://jax-js.com/mnist',                                          desc: 'Train a neural net in-browser (jax-js + WebGPU)' },
-  { cat: 'compute',  name: 'Fluid Sim',          url: 'https://jax-js.com/fluid-sim',                                      desc: 'Navier-Stokes fluid sim via WebGPU (jax-js)' },
-  { cat: 'compute',  name: 'Mandelbrot',         url: 'https://jax-js.com/mandelbrot',                                     desc: 'GPU-accelerated Mandelbrot (jax-js)' },
-  { cat: 'compute',  name: 'Voice Cloning TTS',  url: 'https://jax-js.com/tts',                                            desc: 'Pocket TTS in-browser (jax-js)' },
-  { cat: 'compute',  name: 'CLIP Embeddings',    url: 'https://jax-js.com/mobileclip',                                     desc: 'MobileCLIP embeddings in-browser (jax-js)' },
-  { cat: 'compute',  name: 'JAX-JS REPL',        url: 'https://jax-js.com/repl',                                           desc: 'Interactive jax-js playground' },
-  { cat: 'utility',  name: 'Meeting Planner',    url: 'https://drajmarsh.bitbucket.io/meeting-planner.html',              desc: 'World map + timezone meeting scheduler' },
-  { cat: 'utility',  name: 'Annotations',        url: 'https://drajmarsh.bitbucket.io/annotations.html',                  desc: '3D annotation tool' },
+  { cat: 'solar',    name: '3D Sun-Path',          native: 'sunpath',     desc: 'Live 3D sun-path dome with lat/lon/date/time/timezone controls & real shadows' },
+  { cat: 'solar',    name: '2D Sun-Path',          url: 'https://andrewmarsh.com/apps/releases/sunpath2d.html',              syncMode: 'gen1', desc: 'Interactive 2D sun-path diagrams' },
+  { cat: 'solar',    name: 'Sun-Path Map',         url: 'https://andrewmarsh.com/apps/releases/sunpath-on-map.html',         syncMode: 'gen1', desc: 'Sun-path arc on Google Maps' },
+  { cat: 'solar',    name: 'Earth & Sun',          url: 'https://andrewmarsh.com/apps/releases/earthsun.html',               syncMode: 'gen1', desc: 'Full Earth-Sun orbital model' },
+  { cat: 'shading',  name: 'GPU Solar Insolation', native: 'jax-insolation', gpu: true, desc: 'Stage mesh annual/daily irradiance heatmap via @jax-js/jax (WebGPU/WASM)' },
+  { cat: 'shading',  name: 'Shading Box',          url: 'https://drajmarsh.bitbucket.io/shading-box.html',                  syncMode: 'jsurl', jsurlKey: 'shadingData', desc: 'Dynamic overshadowing analysis' },
+  { cat: 'shading',  name: '3D Shading',           url: 'https://drajmarsh.bitbucket.io/shading3d.html',                    syncMode: 'jsurl', jsurlKey: 'shadingData', legacy: true, desc: '3D shading simulation (legacy duplicate of Shading Box)' },
+  { cat: 'shading',  name: '3D Shadows',           url: 'https://drajmarsh.bitbucket.io/shadows3d.html',                    syncMode: 'jsurl', jsurlKey: 'solarData', jsurlLower: true, desc: '3D shadow geometry analysis' },
+  { cat: 'daylight', name: 'Daylight Box',         url: 'https://drajmarsh.bitbucket.io/daylight-box.html',                 syncMode: 'jsurl', jsurlKey: 'roomData', desc: 'Real-time dynamic daylight in a room' },
+  { cat: 'daylight', name: 'Daylight Room',        url: 'https://drajmarsh.bitbucket.io/daylight-room.html',                syncMode: 'jsurl', jsurlKey: 'roomData', legacy: true, desc: 'Room daylight simulation (legacy duplicate of Daylight Box)' },
+  { cat: 'daylight', name: 'CIE Sky',              url: 'https://drajmarsh.bitbucket.io/cie-sky.html',                      syncMode: 'jsurl', jsurlKey: 'perezSky', desc: 'CIE sky distribution generator' },
+  { cat: 'building', name: 'Heat Balance',         url: 'https://drajmarsh.bitbucket.io/heat-balance.html',                 syncMode: 'jsurl', jsurlKey: 'heatBal', legacy: true, desc: 'Interactive heat balance calculator (legacy predecessor of Thermal Analysis)' },
+  { cat: 'building', name: 'Thermal Analysis',     url: 'https://drajmarsh.bitbucket.io/thermal-analysis.html',             syncMode: 'jsurl', jsurlKey: 'thermal', desc: 'Building thermal performance' },
+  { cat: 'building', name: 'Psychrometric',        url: 'https://drajmarsh.bitbucket.io/psychro-chart2d.html',              syncMode: 'jsurl', jsurlKey: 'psychroData', desc: 'Comfort & weather data chart' },
+  { cat: 'building', name: 'Heatmap Daily',        url: 'https://drajmarsh.bitbucket.io/heatmap-daily.html',                syncMode: 'jsurl', jsurlKey: 'heatmapData', desc: 'Annual daily heatmap' },
+  { cat: 'weather',  name: 'Weather Data',         url: 'https://drajmarsh.bitbucket.io/weather-data.html',                 syncMode: 'jsurl', jsurlKey: 'weatherData', legacy: true, desc: '3D EnergyPlus weather visualisation (legacy predecessor of Data View 3D)' },
+  { cat: 'weather',  name: 'Data View 2D',         url: 'https://drajmarsh.bitbucket.io/data-view2d.html',                  syncMode: 'jsurl', jsurlKey: 'viewData', desc: '2D weather and data charting' },
+  { cat: 'weather',  name: 'Data View 3D',         url: 'https://drajmarsh.bitbucket.io/data-view3d.html',                  syncMode: 'jsurl', jsurlKey: 'dataView3D', desc: '3D data surface visualisation' },
+  { cat: 'weather',  name: 'Schedule Editor',      url: 'https://drajmarsh.bitbucket.io/schedule-editor.html',              syncMode: 'jsurl', jsurlKey: 'scheduleData', desc: 'Annual hourly schedule editor' },
+  { cat: 'geometry', name: 'Supershapes',          native: 'supershapes',                                                   desc: 'Parametric 3D superform — Gielis formula with GLB export' },
+  { cat: 'geometry', name: 'Geodesics in Heat',    native: 'jax-geodesics', gpu: true, desc: 'Heat-method surface geodesic distances via @jax-js/jax (Crane et al. 2013)' },
+  { cat: 'geometry', name: 'Solar Form Optimizer', native: 'jax-optimize', gpu: true, desc: 'Differentiable autodiff Gielis superform solar optimizer (@jax-js/jax)' },
+  { cat: 'geometry', name: 'Polyhedra 2.0',        url: 'https://drajmarsh.bitbucket.io/apps/2025/polyhedra/index.html',    syncMode: 'params', desc: 'Mathematical polyhedra operations (2025)' },
+  { cat: 'geometry', name: 'Shape Script',         url: 'https://drajmarsh.bitbucket.io/apps/2025/shape-script/index.html', syncMode: 'params', desc: 'OpenCascade JS geometry (2025)' },
+  { cat: 'geometry', name: 'Tree Generator',       url: 'https://drajmarsh.bitbucket.io/tree3d.html',                       syncMode: 'jsurl', jsurlKey: 'treeData', desc: 'Procedural 3D tree generator' },
+  { cat: 'geometry', name: 'Poly 3D',              url: 'https://drajmarsh.bitbucket.io/poly3d.html',                       syncMode: 'jsurl', jsurlKey: 'textData', legacy: true, desc: '3D polygon viewer (legacy predecessor of Polyhedra 2.0)' },
+  { cat: 'geometry', name: '3D Text',              url: 'https://drajmarsh.bitbucket.io/text3d.html',                       syncMode: 'jsurl', jsurlKey: 'textData', desc: 'Parametric 3D text renderer' },
+  { cat: 'compute',  name: 'Point-Cloud PCA & Level', native: 'jax-pca', gpu: true, desc: '3x3 Jacobi PCA orientation & floor leveling for stage scans via @jax-js/jax' },
+  { cat: 'compute',  name: 'MNIST Training',       url: 'https://jax-js.com/mnist',                                         syncMode: 'none', desc: 'Train a neural net in-browser (jax-js + WebGPU)' },
+  { cat: 'compute',  name: 'Fluid Sim',            url: 'https://jax-js.com/fluid-sim',                                     syncMode: 'none', desc: 'Navier-Stokes fluid sim via WebGPU (jax-js)' },
+  { cat: 'compute',  name: 'Mandelbrot',           url: 'https://jax-js.com/mandelbrot',                                    syncMode: 'none', desc: 'GPU-accelerated Mandelbrot (jax-js)' },
+  { cat: 'compute',  name: 'Voice Cloning TTS',    url: 'https://jax-js.com/tts',                                           syncMode: 'none', desc: 'Pocket TTS in-browser (jax-js)' },
+  { cat: 'compute',  name: 'CLIP Embeddings',      url: 'https://jax-js.com/mobileclip',                                    syncMode: 'none', desc: 'MobileCLIP embeddings in-browser (jax-js)' },
+  { cat: 'compute',  name: 'JAX-JS REPL',          url: 'https://jax-js.com/repl',                                          syncMode: 'none', desc: 'Interactive jax-js playground' },
+  { cat: 'utility',  name: 'Meeting Planner',      url: 'https://drajmarsh.bitbucket.io/meeting-planner.html',              syncMode: 'jsurl-flat', jsurlKey: 'meetingData', desc: 'World map + timezone meeting scheduler' },
+  { cat: 'utility',  name: 'Annotations',          url: 'https://drajmarsh.bitbucket.io/annotations.html',                  syncMode: 'jsurl', jsurlKey: 'annotationsData', desc: '3D annotation tool' },
 ];
 
 // ── Unified Asset Catalog (Gallery GLBs + Pi3X Scans from ../models/models.js)
@@ -103,27 +122,41 @@ const MODEL_ASSETS = RAW_MODELS.map((m, idx) => {
   };
 });
 
-const ALL_ASSETS = [...SCAN_ASSETS, ...MODEL_ASSETS];
+const CUSTOM_ASSETS = [];
+function getAllAssets() {
+  return [...SCAN_ASSETS, ...MODEL_ASSETS, ...CUSTOM_ASSETS];
+}
 
 // ── Build sidebar ──────────────────────────────────────────────────────────
 const sidebarCats = document.getElementById('sidebar-cats');
 const searchInput = document.getElementById('sidebar-search');
+const chkShowLegacy = document.getElementById('chk-show-legacy');
 let activeToolBtn = null;
+let currentTool = null;
 let currentToolUrl = '';
 
 function buildSidebar(filter = '') {
+  const openCats = new Set(
+    Array.from(sidebarCats.querySelectorAll('.cat-box.open'))
+      .map(box => box.dataset.catKey)
+      .filter(Boolean)
+  );
   sidebarCats.innerHTML = '';
-  const q = filter.toLowerCase();
+  activeToolBtn = null;
+  const q = filter.trim().toLowerCase();
+  const showLegacy = !!chkShowLegacy?.checked;
 
   for (const [catKey, cat] of Object.entries(CATS)) {
     const tools = TOOLS.filter(t =>
       t.cat === catKey &&
+      (showLegacy || !t.legacy) &&
       (!q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q))
     );
     if (!tools.length) continue;
 
     const box = document.createElement('div');
-    box.className = 'cat-box' + (filter ? ' open' : '');
+    box.className = 'cat-box' + ((q || openCats.has(catKey)) ? ' open' : '');
+    box.dataset.catKey = catKey;
     box.style.setProperty('--cat-color', cat.color);
     box.style.setProperty('--cat-rgb', cat.rgb);
 
@@ -143,16 +176,27 @@ function buildSidebar(filter = '') {
 
     tools.forEach(tool => {
       const btn = document.createElement('button');
-      btn.className = 'tool-btn' + (tool.native ? ' tool-btn-native' : '');
+      btn.className = 'tool-btn'
+        + (tool.native ? ' tool-btn-native' : '')
+        + (tool.legacy ? ' tool-btn-legacy' : '');
       btn.dataset.toolName = tool.name;
       btn.style.setProperty('--cat-color', cat.color);
       btn.style.setProperty('--cat-rgb', cat.rgb);
-      btn.innerHTML = `<span class="tool-btn-dot"></span>${tool.name}${tool.native ? '<span class="tool-native-badge">3D</span>' : ''}`;
+      let badgeHtml = '';
+      if (tool.gpu) badgeHtml = '<span class="tool-gpu-badge">GPU</span>';
+      else if (tool.native) badgeHtml = '<span class="tool-native-badge">3D</span>';
+      if (tool.legacy) badgeHtml += '<span class="tool-legacy-badge">LEGACY</span>';
+      btn.innerHTML = `<span class="tool-btn-dot"></span>${tool.name}${badgeHtml}`;
       btn.title = tool.desc;
+      if (currentTool === tool) {
+        btn.classList.add('active');
+        activeToolBtn = btn;
+      }
       btn.addEventListener('click', () => {
         if (activeToolBtn) activeToolBtn.classList.remove('active');
         btn.classList.add('active');
         activeToolBtn = btn;
+        currentTool = tool;
         if (tool.native) {
           openNativeTool(tool);
         } else {
@@ -169,6 +213,7 @@ function buildSidebar(filter = '') {
 
 buildSidebar();
 searchInput.addEventListener('input', () => buildSidebar(searchInput.value));
+chkShowLegacy?.addEventListener('change', () => buildSidebar(searchInput.value));
 
 // ── Sidebar & References Modal ─────────────────────────────────────────────
 const sidebar = document.getElementById('sidebar');
@@ -202,30 +247,52 @@ const toolBlocked  = document.getElementById('tool-blocked');
 const btnNewTab    = document.getElementById('btn-newtab');
 const btnClose     = document.getElementById('btn-overlay-close');
 const btnBlockedNT = document.getElementById('btn-blocked-newtab');
+const chkSyncIframe = document.getElementById('chk-sync-iframe');
+const btnCopyMarshJson = document.getElementById('btn-copy-marsh-json');
+let activeIframeTool = null;
+
+function resolveIframeUrl(tool) {
+  if (!chkSyncIframe || chkSyncIframe.checked) {
+    return buildSyncedToolUrl(tool, DesktopState.get());
+  }
+  return tool.url;
+}
 
 function closeIframeOverlay() {
   toolOverlay.classList.add('hidden');
   toolFrame.src = 'about:blank';
   toolHint?.classList.add('hidden');
+  btnCopyMarshJson?.classList.add('hidden');
+  activeIframeTool = null;
+  currentTool = null;
   if (activeToolBtn) { activeToolBtn.classList.remove('active'); activeToolBtn = null; }
 }
 
 function openTool(tool) {
   closeNativePanel();
   closeModelsDrawer();
-  currentToolUrl = tool.url;
+  activeIframeTool = tool;
+  currentTool = tool;
+  currentToolUrl = resolveIframeUrl(tool);
   toolTitle.textContent = tool.name;
   if (toolHint) {
     if (tool.cat === 'compute') {
       toolHint.textContent = 'Tip: Open in New Tab for full COOP/COEP WebGPU & SharedArrayBuffer isolation';
+      toolHint.classList.remove('hidden');
+    } else if (tool.syncMode === 'gen1') {
+      toolHint.textContent = 'Gen-1 app: Click Copy Marsh JSON above and paste into its Data modal (#modal-data)';
       toolHint.classList.remove('hidden');
     } else {
       toolHint.textContent = '';
       toolHint.classList.add('hidden');
     }
   }
+  if (btnCopyMarshJson) {
+    btnCopyMarshJson.textContent = 'Copy Marsh JSON';
+    btnCopyMarshJson.classList.toggle('hidden', tool.syncMode !== 'gen1');
+  }
   toolBlocked.classList.add('hidden');
-  toolFrame.src = tool.url;
+  toolFrame.src = currentToolUrl;
   toolOverlay.classList.remove('hidden');
 
   toolFrame.onload = () => {
@@ -238,6 +305,23 @@ function openTool(tool) {
   };
 }
 
+chkSyncIframe?.addEventListener('change', () => {
+  if (!activeIframeTool || toolOverlay.classList.contains('hidden')) return;
+  currentToolUrl = resolveIframeUrl(activeIframeTool);
+  toolFrame.src = currentToolUrl;
+});
+
+btnCopyMarshJson?.addEventListener('click', async () => {
+  const json = formatMarshJson(DesktopState.get());
+  try {
+    await navigator.clipboard.writeText(json);
+    btnCopyMarshJson.textContent = 'Copied!';
+    setTimeout(() => { btnCopyMarshJson.textContent = 'Copy Marsh JSON'; }, 1500);
+  } catch {
+    window.prompt('Copy Marsh solar JSON:', json);
+  }
+});
+
 btnNewTab.addEventListener('click',    () => window.open(currentToolUrl, '_blank'));
 btnBlockedNT.addEventListener('click', () => window.open(currentToolUrl, '_blank'));
 btnClose.addEventListener('click', closeIframeOverlay);
@@ -247,6 +331,9 @@ const modelsDrawer = document.getElementById('models-drawer');
 const drawerGrid = document.getElementById('models-drawer-grid');
 const drawerSearch = document.getElementById('models-drawer-search');
 const btnModels = document.getElementById('btn-models');
+const btnImportModel = document.getElementById('btn-import-model');
+const btnPastePdShape = document.getElementById('btn-paste-pdshape');
+const fileImportModel = document.getElementById('file-import-model');
 
 function closeModelsDrawer() {
   modelsDrawer?.classList.add('hidden');
@@ -257,10 +344,12 @@ function renderDrawer(filter = '') {
   if (!drawerGrid) return;
   drawerGrid.innerHTML = '';
   const q = filter.trim().toLowerCase();
-  const filtered = ALL_ASSETS.filter(a =>
+  const filtered = getAllAssets().filter(a =>
     !q || a.title.toLowerCase().includes(q) || a.kind.includes(q) || (a.subtitle || '').toLowerCase().includes(q)
   );
   filtered.forEach(asset => {
+    const kindClass = asset.kind === 'model' ? 'is-mesh' : (asset.kind === 'custom' ? 'is-custom' : '');
+    const kindText = asset.kind === 'model' ? 'Gallery Mesh' : (asset.kind === 'custom' ? (asset.badge || 'Custom GLB') : 'Pi3X Scan');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'drawer-item' + (activeAssetKey === asset.key ? ' active' : '');
@@ -268,7 +357,7 @@ function renderDrawer(filter = '') {
     btn.innerHTML = `
       ${asset.poster ? `<img class="drawer-thumb" src="${asset.poster}" alt="${asset.title}" loading="lazy">` : `<div class="drawer-thumb"></div>`}
       <div class="drawer-info">
-        <span class="drawer-kind ${asset.kind === 'model' ? 'is-mesh' : ''}">${asset.kind === 'model' ? 'Gallery Mesh' : 'Pi3X Scan'}</span>
+        <span class="drawer-kind ${kindClass}">${kindText}</span>
         <div class="drawer-title" title="${asset.title}">${asset.title}</div>
       </div>
     `;
@@ -294,6 +383,27 @@ btnModels?.addEventListener('click', () => {
 document.getElementById('btn-drawer-close')?.addEventListener('click', closeModelsDrawer);
 drawerSearch?.addEventListener('input', () => renderDrawer(drawerSearch.value));
 
+btnImportModel?.addEventListener('click', () => fileImportModel?.click());
+fileImportModel?.addEventListener('change', async () => {
+  const file = fileImportModel.files?.[0];
+  fileImportModel.value = '';
+  if (!file) return;
+  closeModelsDrawer();
+  await importFileToStage(file);
+});
+
+btnPastePdShape?.addEventListener('click', async () => {
+  let text = '';
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    text = window.prompt('Paste Polyhedra 2.0 PD.Shape JSON:') || '';
+  }
+  if (!text.trim()) return;
+  closeModelsDrawer();
+  await pastePdShapeToStage(text);
+});
+
 // ── Native panel ───────────────────────────────────────────────────────────
 let nativePanel = null;
 let activeNative = null;
@@ -307,11 +417,32 @@ function closeNativePanel() {
     activeNative.cleanup?.();
     activeNative = null;
   }
+  stageGroup.visible = true;
+}
+
+function getJaxContext() {
+  return {
+    scene,
+    camera,
+    stageGroup,
+    superGroup,
+    renderer,
+    requestRender,
+    DesktopState,
+    computeSolar,
+    sunXYZ,
+    buildSuperMesh,
+    exportObjectAsGlb,
+    pinObjectToStage,
+  };
 }
 
 function openNativeTool(tool) {
   toolOverlay.classList.add('hidden');
   toolFrame.src = 'about:blank';
+  btnCopyMarshJson?.classList.add('hidden');
+  activeIframeTool = null;
+  currentTool = tool;
   closeModelsDrawer();
   closeNativePanel();
 
@@ -329,6 +460,7 @@ function openNativeTool(tool) {
   `;
   panel.querySelector('#btn-native-close').addEventListener('click', () => {
     closeNativePanel();
+    currentTool = null;
     if (activeToolBtn) { activeToolBtn.classList.remove('active'); activeToolBtn = null; }
   });
 
@@ -337,6 +469,14 @@ function openNativeTool(tool) {
     activeNative = initSunPath(body);
   } else if (tool.native === 'supershapes') {
     activeNative = initSupershapes(body);
+  } else if (tool.native === 'jax-insolation') {
+    activeNative = initJaxInsolation(body, getJaxContext());
+  } else if (tool.native === 'jax-pca') {
+    activeNative = initJaxPca(body, getJaxContext());
+  } else if (tool.native === 'jax-geodesics') {
+    activeNative = initJaxGeodesics(body, getJaxContext());
+  } else if (tool.native === 'jax-optimize') {
+    activeNative = initJaxOptimize(body, getJaxContext());
   }
 }
 
@@ -468,6 +608,7 @@ function resetStageCamera() {
 document.getElementById('btn-stage-reset')?.addEventListener('click', resetStageCamera);
 
 function syncQueryUrl(asset) {
+  if (!asset || asset.kind === 'custom') return;
   const params = new URLSearchParams(location.search);
   params.delete('scan');
   params.delete('model');
@@ -477,8 +618,190 @@ function syncQueryUrl(asset) {
   history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
 }
 
+function serializeToGlbBlob(object3d) {
+  return new Promise((resolve, reject) => {
+    const exporter = new GLTFExporter();
+    exporter.parse(
+      object3d,
+      (bin) => resolve(new Blob([bin], { type: 'model/gltf-binary' })),
+      reject,
+      { binary: true }
+    );
+  });
+}
+
+async function exportObjectAsGlb(object3d, filename = 'model.glb') {
+  if (!object3d) return;
+  try {
+    const blob = await serializeToGlbBlob(object3d);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    console.warn('GLB export failed:', err);
+  }
+}
+
+let customOptgroup = null;
+function ensureCustomOptgroup(asset) {
+  if (!bgScanSelect) return;
+  if (!customOptgroup) {
+    customOptgroup = document.createElement('optgroup');
+    customOptgroup.label = 'Custom / Pinned';
+    bgScanSelect.appendChild(customOptgroup);
+  }
+  const opt = document.createElement('option');
+  opt.value = asset.key;
+  opt.textContent = asset.label;
+  customOptgroup.appendChild(opt);
+}
+
+async function registerCustomGlbBlob(blob, title = 'Custom Model', kindLabel = 'PINNED') {
+  const safeBase = (title || 'custom')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32) || 'custom';
+  const slug = `${safeBase}_${Date.now().toString(36).slice(-5)}`;
+  const virtualUrl = `https://local.stage/custom/${slug}.glb`;
+  const blobUrl = URL.createObjectURL(blob);
+  if (window.ModelCache?.registerBlob) {
+    try {
+      await window.ModelCache.registerBlob(virtualUrl, blob);
+    } catch (err) {
+      console.warn('ModelCache.registerBlob fallback to blobUrl:', err);
+    }
+  }
+  const asset = {
+    key: `custom:${slug}`,
+    kind: 'custom',
+    badge: kindLabel,
+    id: slug,
+    title: title || 'Custom Model',
+    label: title || 'Custom Model',
+    url: virtualUrl,
+    blobUrl,
+    poster: '',
+    pts: 0,
+  };
+  CUSTOM_ASSETS.push(asset);
+  ensureCustomOptgroup(asset);
+  if (modelsDrawer && !modelsDrawer.classList.contains('hidden')) {
+    renderDrawer(drawerSearch?.value || '');
+  }
+  await loadStageAsset(asset.key, false);
+  return asset;
+}
+
+async function pinObjectToStage(object3d, title = 'Pinned Mesh', kindLabel = 'PINNED') {
+  if (!object3d) return null;
+  try {
+    setHud(kindLabel, title, 'Packing GLB…');
+    const blob = await serializeToGlbBlob(object3d);
+    return await registerCustomGlbBlob(blob, title, kindLabel);
+  } catch (err) {
+    console.warn('Pin to stage failed:', err);
+    setHud('ERROR', title, 'Pin failed');
+    return null;
+  }
+}
+
+async function pastePdShapeToStage(text, fallbackTitle = 'PD.Shape Mesh') {
+  try {
+    const { name, positions, indices } = parsePdShapeJson(text);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    if (indices?.length) geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({
+        color: 0x26C6DA,
+        roughness: 0.42,
+        metalness: 0.18,
+        side: THREE.DoubleSide,
+      })
+    );
+    await pinObjectToStage(mesh, name || fallbackTitle, 'PD.SHAPE');
+    geo.dispose();
+    disposeMaterial(mesh.material);
+  } catch (err) {
+    console.warn('PD.Shape parse failed:', err);
+    setHud('ERROR', 'PD.Shape Import', err.message || 'Invalid JSON');
+  }
+}
+
+async function importFileToStage(file) {
+  const rawName = file.name || 'Imported Model';
+  const dot = rawName.lastIndexOf('.');
+  const ext = dot >= 0 ? rawName.slice(dot + 1).toLowerCase() : '';
+  const baseName = dot >= 0 ? rawName.slice(0, dot) : rawName;
+  try {
+    if (ext === 'glb') {
+      await registerCustomGlbBlob(file, baseName, 'IMPORT GLB');
+    } else if (ext === 'gltf') {
+      const u = URL.createObjectURL(file);
+      try {
+        const gltf = await gltfLoader.loadAsync(u);
+        await pinObjectToStage(gltf.scene, baseName, 'IMPORT GLTF');
+      } finally {
+        URL.revokeObjectURL(u);
+      }
+    } else if (ext === 'obj') {
+      const obj = new OBJLoader().parse(await file.text());
+      await pinObjectToStage(obj, baseName, 'IMPORT OBJ');
+    } else if (ext === 'stl') {
+      const geo = new STLLoader().parse(await file.arrayBuffer());
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, metalness: 0.15 })
+      );
+      await pinObjectToStage(mesh, baseName, 'IMPORT STL');
+      geo.dispose();
+      disposeMaterial(mesh.material);
+    } else if (ext === 'ply') {
+      const geo = new PLYLoader().parse(await file.arrayBuffer());
+      const hasColor = !!geo.attributes.color;
+      let node;
+      if (geo.index || geo.attributes.normal) {
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+        node = new THREE.Mesh(
+          geo,
+          new THREE.MeshStandardMaterial({
+            color: hasColor ? 0xffffff : 0x38bdf8,
+            vertexColors: hasColor,
+            roughness: 0.5,
+            side: THREE.DoubleSide,
+          })
+        );
+      } else {
+        node = new THREE.Points(
+          geo,
+          new THREE.PointsMaterial({ size: 0.03, vertexColors: hasColor, color: hasColor ? 0xffffff : 0x7dd3fc })
+        );
+      }
+      await pinObjectToStage(node, baseName, 'IMPORT PLY');
+      geo.dispose();
+      disposeMaterial(node.material);
+    } else if (ext === 'json') {
+      await pastePdShapeToStage(await file.text(), baseName);
+    } else {
+      setHud('ERROR', rawName, `Unsupported format .${ext || '?'}`);
+    }
+  } catch (err) {
+    console.warn('File import failed:', rawName, err);
+    setHud('ERROR', rawName, 'Import failed');
+  }
+}
+
 async function loadStageAsset(key, pushUrl = true) {
-  const asset = ALL_ASSETS.find(a => a.key === key) || SCAN_ASSETS[0];
+  const asset = getAllAssets().find(a => a.key === key) || SCAN_ASSETS[0];
   if (!asset) return;
 
   activeAssetKey = asset.key;
@@ -496,12 +819,23 @@ async function loadStageAsset(key, pushUrl = true) {
   if (pushUrl) syncQueryUrl(asset);
 
   const reqId = ++stageLoadId;
-  setHud(asset.kind === 'model' ? 'GALLERY MESH' : 'PI3X SCAN', asset.title, 'Loading…');
+  const kindBadge = asset.kind === 'model'
+    ? 'GALLERY MESH'
+    : (asset.kind === 'custom' ? (asset.badge || 'CUSTOM GLB') : 'PI3X SCAN');
+  setHud(kindBadge, asset.title, 'Loading…');
 
   try {
-    const resolvedUrl = window.ModelCache
-      ? await window.ModelCache.getBlobUrl(asset.url, true)
-      : asset.url;
+    let resolvedUrl = asset.url;
+    if (window.ModelCache) {
+      try {
+        resolvedUrl = await window.ModelCache.getBlobUrl(asset.url, true);
+      } catch (err) {
+        if (asset.blobUrl) resolvedUrl = asset.blobUrl;
+        else throw err;
+      }
+    } else if (asset.blobUrl) {
+      resolvedUrl = asset.blobUrl;
+    }
     if (reqId !== stageLoadId) return;
 
     const gltf = await gltfLoader.loadAsync(resolvedUrl);
@@ -544,14 +878,116 @@ async function loadStageAsset(key, pushUrl = true) {
     requestRender();
     const meta = asset.kind === 'scan'
       ? `${(asset.pts || pointCount).toLocaleString('en-US')} pts`
-      : `${meshCount} mesh${meshCount === 1 ? '' : 'es'} · Draco/GLB`;
-    setHud(asset.kind === 'model' ? 'GALLERY MESH' : 'PI3X SCAN', asset.title, meta);
+      : `${meshCount} mesh${meshCount === 1 ? '' : 'es'} · ${asset.kind === 'custom' ? 'Custom GLB' : 'Draco/GLB'}`;
+    setHud(kindBadge, asset.title, meta);
   } catch (err) {
     if (reqId !== stageLoadId) return;
     console.warn('Stage asset load failed:', asset.title, err);
     setHud('ERROR', asset.title, 'Load failed');
   }
 }
+
+// ── Drag-and-drop file import & AR Preview (<model-viewer>) ─────────────────
+const stageDropzone = document.getElementById('stage-dropzone');
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => {
+  if (!e.dataTransfer?.types?.includes('Files')) return;
+  dragDepth++;
+  stageDropzone?.classList.remove('hidden');
+});
+window.addEventListener('dragover', (e) => {
+  if (!e.dataTransfer?.types?.includes('Files')) return;
+  e.preventDefault();
+});
+window.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) stageDropzone?.classList.add('hidden');
+});
+window.addEventListener('drop', async (e) => {
+  if (!e.dataTransfer?.files?.length) return;
+  e.preventDefault();
+  dragDepth = 0;
+  stageDropzone?.classList.add('hidden');
+  const file = e.dataTransfer.files[0];
+  if (file) await importFileToStage(file);
+});
+
+const arModal = document.getElementById('ar-modal');
+const arTitle = document.getElementById('ar-title');
+const arMount = document.getElementById('ar-mount');
+const btnStageAr = document.getElementById('btn-stage-ar');
+const btnArClose = document.getElementById('ar-close');
+let modelViewerLoaderPromise = null;
+
+function ensureModelViewer() {
+  if (customElements.get('model-viewer')) return Promise.resolve();
+  if (!modelViewerLoaderPromise) {
+    modelViewerLoaderPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.3.0/model-viewer.min.js';
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Failed to load model-viewer'));
+      document.head.appendChild(s);
+    });
+  }
+  return modelViewerLoaderPromise;
+}
+
+function closeArModal() {
+  if (!arModal) return;
+  arModal.hidden = true;
+  arModal.style.display = 'none';
+  if (arMount) arMount.innerHTML = '';
+}
+
+async function openArModal() {
+  if (!arModal || !arMount) return;
+  const asset = getAllAssets().find(a => a.key === activeAssetKey) || SCAN_ASSETS[0];
+  if (!asset) return;
+  if (arTitle) arTitle.textContent = `AR Preview — ${asset.title}`;
+  arModal.hidden = false;
+  arModal.style.display = 'flex';
+  arMount.innerHTML = '<div class="ar-loading">Loading &lt;model-viewer&gt;…</div>';
+
+  try {
+    await ensureModelViewer();
+    let srcUrl = asset.url;
+    if (window.ModelCache) {
+      try {
+        srcUrl = await window.ModelCache.getBlobUrl(asset.url, true);
+      } catch {
+        if (asset.blobUrl) srcUrl = asset.blobUrl;
+      }
+    } else if (asset.blobUrl) {
+      srcUrl = asset.blobUrl;
+    }
+    if (arModal.hidden) return;
+    const mv = document.createElement('model-viewer');
+    mv.setAttribute('src', srcUrl);
+    mv.setAttribute('alt', asset.title);
+    mv.setAttribute('ar', '');
+    mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
+    mv.setAttribute('camera-controls', '');
+    mv.setAttribute('auto-rotate', '');
+    mv.setAttribute('touch-action', 'pan-y');
+    mv.setAttribute('shadow-intensity', '1');
+    if (asset.poster) mv.setAttribute('poster', asset.poster);
+    mv.style.width = '100%';
+    mv.style.height = '100%';
+    mv.style.background = '#080812';
+    arMount.innerHTML = '';
+    arMount.appendChild(mv);
+  } catch (err) {
+    if (!arModal.hidden && arMount) {
+      arMount.innerHTML = `<div class="ar-loading">AR Preview failed: ${err.message}</div>`;
+    }
+  }
+}
+
+btnStageAr?.addEventListener('click', openArModal);
+btnArClose?.addEventListener('click', closeArModal);
+arModal?.addEventListener('click', (e) => { if (e.target === arModal) closeArModal(); });
 
 // Populate grouped selector (#bg-scan-select)
 if (bgScanSelect) {
@@ -585,9 +1021,10 @@ document.getElementById('btn-measure-potree').addEventListener('click', () => {
 });
 
 // ── Solar position math (shared with js/sun-lighting.js; Spencer 1971 + EoT)
-function computeSolar(lat, lon, doy, hour) {
+function computeSolar(lat, lon, doy, hour, tz) {
+  const tzOffset = (typeof tz === 'number' && Number.isFinite(tz)) ? tz : Math.round(lon / 15);
   if (window.SunLighting?.solarPosition) {
-    return window.SunLighting.solarPosition(lat, lon, doy, hour, { isUTC: false });
+    return window.SunLighting.solarPosition(lat, lon, doy, hour, { isUTC: false, tzOffset });
   }
   const latR = lat * Math.PI / 180;
   const B = (2 * Math.PI / 365) * (doy - 1);
@@ -597,8 +1034,7 @@ function computeSolar(lat, lon, doy, hour) {
   const declR = decl * Math.PI / 180;
   const eot = 229.18 * (0.000075 + 0.001868 * Math.cos(B) - 0.032077 * Math.sin(B)
     - 0.014615 * Math.cos(2 * B) - 0.04089 * Math.sin(2 * B));
-  const tz = Math.round(lon / 15);
-  const ha = ((hour + (lon / 15 - tz) + eot / 60 - 12) * 15) * Math.PI / 180;
+  const ha = ((hour + (lon / 15 - tzOffset) + eot / 60 - 12) * 15) * Math.PI / 180;
   const sinAlt = Math.sin(latR) * Math.sin(declR) + Math.cos(latR) * Math.cos(declR) * Math.cos(ha);
   const altitude = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
   const denom = Math.cos(latR) * Math.cos(altitude);
@@ -643,30 +1079,41 @@ function makeCompassSprite(letter, color = '#7dd3fc') {
 const sunPathGroup = new THREE.Group();
 scene.add(sunPathGroup);
 
+function formatUtcOffset(tz) {
+  const sign = tz >= 0 ? '+' : '';
+  return `UTC${sign}${Number.isInteger(tz) ? tz : tz.toFixed(1)}`;
+}
+
 function initSunPath(container) {
   const DOME_R = 7;
+  const initSite = DesktopState.get();
 
   container.innerHTML = `
     <div class="np-presets" style="margin-bottom:10px;">
       <button type="button" class="np-preset-btn" id="sp-preset-delhi">Delhi 28.5°N</button>
       <button type="button" class="np-preset-btn" id="sp-preset-london">London 51.5°N</button>
       <button type="button" class="np-preset-btn" id="sp-preset-now">Sync Now</button>
+      <button type="button" class="np-preset-btn" id="sp-preset-geo" title="Use browser geolocation">📍 Geo</button>
     </div>
     <div class="np-row">
-      <label>Latitude <span class="np-val" id="sp-lat-val">28.5°</span></label>
-      <input type="range" id="sp-lat" min="-90" max="90" step="0.5" value="28.5">
+      <label>Latitude <span class="np-val" id="sp-lat-val">${initSite.lat.toFixed(1)}°</span></label>
+      <input type="range" id="sp-lat" min="-90" max="90" step="0.5" value="${initSite.lat}">
     </div>
     <div class="np-row">
-      <label>Longitude <span class="np-val" id="sp-lon-val">77.0°</span></label>
-      <input type="range" id="sp-lon" min="-180" max="180" step="0.5" value="77">
+      <label>Longitude <span class="np-val" id="sp-lon-val">${initSite.lon.toFixed(1)}°</span></label>
+      <input type="range" id="sp-lon" min="-180" max="180" step="0.1" value="${initSite.lon}">
     </div>
     <div class="np-row">
-      <label>Day of Year <span class="np-val" id="sp-doy-val">172</span></label>
-      <input type="range" id="sp-doy" min="1" max="365" step="1" value="172">
+      <label>Timezone <span class="np-val" id="sp-tz-val">${formatUtcOffset(initSite.tz)}</span></label>
+      <input type="range" id="sp-tz" min="-12" max="14" step="0.5" value="${initSite.tz}">
     </div>
     <div class="np-row">
-      <label>Local Solar Hour <span class="np-val" id="sp-hour-val">10:30</span></label>
-      <input type="range" id="sp-hour" min="0" max="24" step="0.25" value="10.5">
+      <label>Day of Year <span class="np-val" id="sp-doy-val">${initSite.doy}</span></label>
+      <input type="range" id="sp-doy" min="1" max="365" step="1" value="${initSite.doy}">
+    </div>
+    <div class="np-row">
+      <label>Local Clock Hour <span class="np-val" id="sp-hour-val">10:30</span></label>
+      <input type="range" id="sp-hour" min="0" max="24" step="0.25" value="${initSite.hour}">
     </div>
     <div class="np-section">Solar Position (Spencer 1971 + EoT)</div>
     <div class="np-info" id="sp-info">—</div>
@@ -733,28 +1180,32 @@ function initSunPath(container) {
   function rebuild() {
     const lat  = parseFloat(document.getElementById('sp-lat').value);
     const lon  = parseFloat(document.getElementById('sp-lon').value);
+    const tz   = parseFloat(document.getElementById('sp-tz').value);
     const doy  = parseInt(document.getElementById('sp-doy').value, 10);
     const hour = parseFloat(document.getElementById('sp-hour').value);
     const res  = parseInt(document.getElementById('sp-res').value, 10);
     const showDome  = document.getElementById('sp-dome').checked;
     const yearPaths = document.getElementById('sp-yearpath').checked;
 
+    DesktopState.set({ lat, lon, tz, doy, hour });
+
     document.getElementById('sp-lat-val').textContent  = lat.toFixed(1) + '°';
     document.getElementById('sp-lon-val').textContent  = lon.toFixed(1) + '°';
+    document.getElementById('sp-tz-val').textContent   = formatUtcOffset(tz);
     document.getElementById('sp-doy-val').textContent  = doy;
     document.getElementById('sp-hour-val').textContent = Math.floor(hour).toString().padStart(2, '0') + ':' + String(Math.round((hour % 1) * 60)).padStart(2, '0');
     document.getElementById('sp-res-val').textContent  = res;
 
     domeMesh.visible = showDome;
 
-    const pos = computeSolar(lat, lon, doy, hour);
+    const pos = computeSolar(lat, lon, doy, hour, tz);
     const altDeg = (pos.altitude * 180 / Math.PI).toFixed(1);
     const azDeg  = (pos.azimuth  * 180 / Math.PI).toFixed(1);
     const eotStr = (pos.eotMinutes >= 0 ? '+' : '') + pos.eotMinutes.toFixed(1);
     document.getElementById('sp-info').textContent =
       pos.altitude > 0
-        ? `Alt: ${altDeg}°  Az: ${azDeg}°  (above horizon)\nEoT: ${eotStr} min`
-        : `Alt: ${altDeg}°  (below horizon)\nEoT: ${eotStr} min`;
+        ? `Alt: ${altDeg}°  Az: ${azDeg}°  (above horizon)\nEoT: ${eotStr} min · ${formatUtcOffset(tz)}`
+        : `Alt: ${altDeg}°  (below horizon)\nEoT: ${eotStr} min · ${formatUtcOffset(tz)}`;
 
     const sunPos = sunXYZ(pos.altitude, pos.azimuth, DOME_R * 0.92);
     sunMesh.position.copy(sunPos);
@@ -764,11 +1215,16 @@ function initSunPath(container) {
     renderer.shadowMap.needsUpdate = true;
     requestRender();
 
-    if (pathLine) { sunPathGroup.remove(pathLine); pathLine.geometry.dispose(); pathLine = null; }
+    if (pathLine) {
+      sunPathGroup.remove(pathLine);
+      pathLine.geometry.dispose();
+      pathLine.material?.dispose();
+      pathLine = null;
+    }
     const pts = [];
     for (let h = 0; h <= res; h++) {
       const t = (h / res) * 24;
-      const p = computeSolar(lat, lon, doy, t);
+      const p = computeSolar(lat, lon, doy, t, tz);
       if (p.altitude > 0) pts.push(sunXYZ(p.altitude, p.azimuth, DOME_R * 0.9));
     }
     if (pts.length > 1) {
@@ -782,13 +1238,14 @@ function initSunPath(container) {
     sunPathGroup.children.filter(c => c.userData.yearPath).forEach(c => {
       sunPathGroup.remove(c);
       c.geometry?.dispose();
+      c.material?.dispose();
     });
     if (yearPaths) {
       [80, 172, 355].forEach(d => {
         const ypts = [];
         for (let h = 0; h <= res; h++) {
           const t = (h / res) * 24;
-          const p = computeSolar(lat, lon, d, t);
+          const p = computeSolar(lat, lon, d, t, tz);
           if (p.altitude > 0) ypts.push(sunXYZ(p.altitude, p.azimuth, DOME_R * 0.88));
         }
         if (ypts.length > 1) {
@@ -805,7 +1262,8 @@ function initSunPath(container) {
 
   document.getElementById('sp-preset-delhi').addEventListener('click', () => {
     document.getElementById('sp-lat').value = '28.5';
-    document.getElementById('sp-lon').value = '77';
+    document.getElementById('sp-lon').value = '77.2';
+    document.getElementById('sp-tz').value = '5.5';
     document.getElementById('sp-doy').value = '172';
     document.getElementById('sp-hour').value = '12';
     rebuild();
@@ -813,6 +1271,7 @@ function initSunPath(container) {
   document.getElementById('sp-preset-london').addEventListener('click', () => {
     document.getElementById('sp-lat').value = '51.5';
     document.getElementById('sp-lon').value = '0';
+    document.getElementById('sp-tz').value = '0';
     document.getElementById('sp-doy').value = '172';
     document.getElementById('sp-hour').value = '12';
     rebuild();
@@ -821,9 +1280,29 @@ function initSunPath(container) {
     const now = new Date();
     const doy = window.SunLighting?.dayOfYear ? window.SunLighting.dayOfYear(now) : 172;
     const h = now.getHours() + Math.round((now.getMinutes() / 60) * 4) / 4;
+    const localTz = -now.getTimezoneOffset() / 60;
+    document.getElementById('sp-tz').value = String(localTz);
     document.getElementById('sp-doy').value = String(doy);
     document.getElementById('sp-hour').value = String(Math.min(24, h));
     rebuild();
+  });
+  document.getElementById('sp-preset-geo')?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      document.getElementById('sp-info').textContent = 'Geolocation not supported in this browser.';
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (g) => {
+        document.getElementById('sp-lat').value = g.coords.latitude.toFixed(1);
+        document.getElementById('sp-lon').value = g.coords.longitude.toFixed(1);
+        document.getElementById('sp-tz').value = String(-new Date().getTimezoneOffset() / 60);
+        rebuild();
+      },
+      () => {
+        document.getElementById('sp-info').textContent = 'Geolocation permission denied — use sliders or presets.';
+      },
+      { timeout: 6000 }
+    );
   });
 
   container.querySelectorAll('input').forEach(el => el.addEventListener('input', rebuild));
@@ -836,7 +1315,7 @@ function initSunPath(container) {
         const c = sunPathGroup.children[0];
         sunPathGroup.remove(c);
         c.geometry?.dispose();
-        c.material?.dispose();
+        disposeMaterial(c.material);
       }
       textures.forEach(t => t.dispose());
       renderer.shadowMap.needsUpdate = true;
@@ -922,7 +1401,7 @@ function initSupershapes(container) {
       <label><input type="checkbox" id="ss-solid" checked> Solid</label>
       <label><input type="checkbox" id="ss-solo"> Solo</label>
     </div>
-    <div class="np-section-presets">Presets</div>
+    <div class="np-section-presets">Presets &amp; Actions</div>
     <div class="np-presets"></div>
   `;
 
@@ -952,6 +1431,21 @@ function initSupershapes(container) {
 
   let solidMesh = null;
   let wireMesh = null;
+
+  function clearMeshes() {
+    if (solidMesh) {
+      superGroup.remove(solidMesh);
+      solidMesh.geometry.dispose();
+      disposeMaterial(solidMesh.material);
+      solidMesh = null;
+    }
+    if (wireMesh) {
+      superGroup.remove(wireMesh);
+      wireMesh.geometry.dispose();
+      disposeMaterial(wireMesh.material);
+      wireMesh = null;
+    }
+  }
 
   function rebuild() {
     const m1  = parseFloat(document.getElementById('ss-m1').value);
@@ -987,8 +1481,7 @@ function initSupershapes(container) {
     const xPos = solo ? 0 : -3.4;
     const zPos = solo ? 0 : -1.2;
 
-    if (solidMesh) { superGroup.remove(solidMesh); solidMesh.geometry.dispose(); solidMesh = null; }
-    if (wireMesh)  { superGroup.remove(wireMesh);  wireMesh.geometry.dispose();  wireMesh  = null; }
+    clearMeshes();
 
     if (showSolid) {
       solidMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
@@ -1009,6 +1502,7 @@ function initSupershapes(container) {
       wireMesh.position.set(xPos, yPos, zPos);
       superGroup.add(wireMesh);
     }
+    if (!showSolid && !showWire) geo.dispose();
     renderer.shadowMap.needsUpdate = true;
     requestRender();
   }
@@ -1029,17 +1523,21 @@ function initSupershapes(container) {
   exportBtn.textContent = 'Export .GLB';
   exportBtn.addEventListener('click', () => {
     const target = solidMesh || wireMesh;
-    if (!target) return;
-    const exporter = new GLTFExporter();
-    exporter.parse(target, (bin) => {
-      const blob = new Blob([bin], { type: 'model/gltf-binary' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `supershape_m${document.getElementById('ss-m1').value}.glb`;
-      a.click();
-    }, (err) => console.warn('GLB export failed:', err), { binary: true });
+    if (target) exportObjectAsGlb(target, `supershape_m${document.getElementById('ss-m1').value}.glb`);
   });
   presetsEl.appendChild(exportBtn);
+
+  const pinBtn = document.createElement('button');
+  pinBtn.id = 'btn-ss-pin';
+  pinBtn.className = 'np-preset-btn';
+  pinBtn.textContent = 'Pin to Stage';
+  pinBtn.addEventListener('click', () => {
+    const target = solidMesh || wireMesh;
+    if (!target) return;
+    const m1 = document.getElementById('ss-m1').value;
+    pinObjectToStage(target, `Supershape m=${m1}`, 'SUPERSHAPE');
+  });
+  presetsEl.appendChild(pinBtn);
 
   return {
     rotate() {
@@ -1053,8 +1551,7 @@ function initSupershapes(container) {
     },
     cleanup() {
       stageGroup.visible = true;
-      if (solidMesh) { superGroup.remove(solidMesh); solidMesh.geometry.dispose(); solidMesh = null; }
-      if (wireMesh)  { superGroup.remove(wireMesh);  wireMesh.geometry.dispose();  wireMesh  = null; }
+      clearMeshes();
       renderer.shadowMap.needsUpdate = true;
       requestRender();
     }
@@ -1064,23 +1561,25 @@ function initSupershapes(container) {
 // ── Global Escape Handler ──────────────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (arModal && !arModal.hidden) { closeArModal(); return; }
   if (refsModal && !refsModal.hidden) { closeRefsModal(); return; }
   if (!toolOverlay.classList.contains('hidden')) { closeIframeOverlay(); return; }
   if (modelsDrawer && !modelsDrawer.classList.contains('hidden')) { closeModelsDrawer(); return; }
   if (nativePanel) {
     closeNativePanel();
+    currentTool = null;
     if (activeToolBtn) { activeToolBtn.classList.remove('active'); activeToolBtn = null; }
   }
 });
 
-// ── URL Deep-Link Startup (?model=<slug|idx>&scan=<dir>&tool=sunpath|supershapes)
-(function bootFromUrl() {
+// ── URL Deep-Link Startup (?model=<slug|idx>&scan=<dir>&tool=sunpath|supershapes|jax-*)
+(async function bootFromUrl() {
   const params = new URLSearchParams(location.search);
   const reqModel = params.get('model');
   const reqScan = params.get('scan');
   const reqTool = params.get('tool');
 
-  let startKey = SCAN_ASSETS[0]?.key || ALL_ASSETS[0]?.key;
+  let startKey = SCAN_ASSETS[0]?.key || getAllAssets()[0]?.key;
   if (reqModel) {
     const q = reqModel.toLowerCase();
     const match = MODEL_ASSETS.find(a =>
@@ -1092,24 +1591,32 @@ document.addEventListener('keydown', (e) => {
     if (match) startKey = match.key;
   }
 
-  loadStageAsset(startKey, false);
+  const stagePromise = loadStageAsset(startKey, false);
 
-  if (reqTool === 'sunpath' || reqTool === 'supershapes') {
-    const targetName = reqTool === 'sunpath' ? '3D Sun-Path' : 'Supershapes';
+  const nativeIds = new Set([
+    'sunpath',
+    'supershapes',
+    'jax-insolation',
+    'jax-pca',
+    'jax-geodesics',
+    'jax-optimize',
+  ]);
+  if (reqTool && nativeIds.has(reqTool)) {
     const toolObj = TOOLS.find(t => t.native === reqTool);
     if (toolObj) {
-      const catKey = toolObj.cat;
+      if (reqTool.startsWith('jax-')) await stagePromise;
       document.querySelectorAll('.cat-box').forEach(box => {
-        if (box.querySelector(`.tool-btn[data-tool-name="${targetName}"]`)) {
+        if (box.querySelector(`.tool-btn[data-tool-name="${toolObj.name}"]`)) {
           box.classList.add('open');
         }
       });
-      const btn = document.querySelector(`.tool-btn[data-tool-name="${targetName}"]`);
+      const btn = document.querySelector(`.tool-btn[data-tool-name="${toolObj.name}"]`);
       if (btn) {
         if (activeToolBtn) activeToolBtn.classList.remove('active');
         btn.classList.add('active');
         activeToolBtn = btn;
       }
+      currentTool = toolObj;
       openNativeTool(toolObj);
     }
   }

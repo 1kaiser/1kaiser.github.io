@@ -735,3 +735,188 @@ canvas { display: block; }
 }
 #references-modal .ref-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; }
 #references-modal a { color: #93c5fd; }
+
+/* ── Phase 1+2 Additions: Badges, Legacy Footer, Import, Sync & AR Modal ── */
+.tool-gpu-badge {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: rgba(245, 158, 11, 0.2);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 4px;
+    padding: 1px 5px;
+    flex-shrink: 0;
+}
+.tool-legacy-badge {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 600;
+    background: rgba(148, 163, 184, 0.14);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 4px;
+    padding: 1px 5px;
+    flex-shrink: 0;
+}
+
+#sidebar-footer {
+    padding: 8px 12px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    background: rgba(8,10,20,0.95);
+    flex-shrink: 0;
+}
+#sidebar-footer label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.52);
+    cursor: pointer;
+    user-select: none;
+}
+#sidebar-footer input[type=checkbox] {
+    accent-color: #7dd3fc;
+    cursor: pointer;
+}
+
+.np-select {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #f8fafc;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    outline: none;
+}
+
+#btn-stage-ar {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.36);
+    color: #6ee7b7;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#btn-stage-ar:hover { background: rgba(16, 185, 129, 0.28); color: #fff; }
+
+#models-drawer-actions {
+    display: flex;
+    gap: 8px;
+    padding: 8px 12px 0;
+}
+#models-drawer-actions button {
+    flex: 1;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    color: #7dd3fc;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#models-drawer-actions button:hover { background: rgba(56, 189, 248, 0.25); color: #fff; }
+
+.sync-toggle-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.72);
+    cursor: pointer;
+    padding: 3px 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+}
+.sync-toggle-lbl input { accent-color: #7dd3fc; cursor: pointer; }
+
+#btn-copy-marsh-json {
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11.5px;
+}
+#btn-copy-marsh-json:hover { background: rgba(251, 191, 36, 0.28); color: #fff; }
+
+#stage-dropzone {
+    position: fixed;
+    inset: 42px 0 0 0;
+    z-index: 600;
+    background: rgba(8, 12, 24, 0.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+#stage-dropzone .dropzone-card {
+    padding: 26px 34px;
+    border: 2px dashed #38bdf8;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #e2e8f0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#ar-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    background: rgba(2, 6, 23, 0.84);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+#ar-modal .ar-card {
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 14px;
+    width: min(820px, 94vw);
+    height: min(620px, 86vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+#ar-modal .ar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+}
+#ar-close {
+    background: rgba(248,113,113,0.16);
+    border: 1px solid rgba(248,113,113,0.35);
+    color: #fca5a5;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+#ar-mount {
+    flex: 1;
+    position: relative;
+    background: #020617;
+}
+#ar-mount model-viewer {
+    width: 100%;
+    height: 100%;
+    background-color: #020617;
+}
