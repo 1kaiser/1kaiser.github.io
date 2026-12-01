@@ -66,7 +66,8 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/TextGraph/',
     '/wordy/',
     '/proccessing_sketches/',
-    '/Positive/'
+    '/Positive/',
+    '/ResearchHabbit/'
   ];
 
   for (const href of expectedHrefs) {
@@ -384,7 +385,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
   }
 });
 
-test('all 8 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
+test('all 9 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
   test.skip(!RUN_SUBREPOS, 'Skipped on local-only HTTP server unless BASE_URL=https://1kaiser.github.io');
   await stubHeavyWeights(page);
 
@@ -420,6 +421,19 @@ test('all 8 linked sub-repository GitHub Pages deployments (live)', async ({ pag
       await expect(page.locator('#kg-fold summary')).toContainText('7 Clusters');
       await page.locator('#refs-fold summary').click();
       await expect(page.locator('#refs-fold')).toContainText('EmbeddingGemma-2');
+    }},
+    { path: '/ResearchHabbit/', checkRef: async () => {
+      await page.locator('#refsBtn').click();
+      await expect(page.locator('#refsModal')).toHaveClass(/open/);
+      await expect(page.locator('#refsModal')).toContainText('2205.01833');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
+      await page.locator('.starter-chip').first().click();
+      await page.locator('.paper-card').first().waitFor({ state: 'visible', timeout: 25000 });
+      await page.locator('.paper-card').first().click();
+      await expect(page.locator('#detailPane')).toHaveClass(/visible/);
+      await page.locator('#viewMap').click();
+      await expect(page.locator('#mapCanvas')).toBeVisible();
     }}
   ];
 
