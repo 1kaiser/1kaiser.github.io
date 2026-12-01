@@ -134,7 +134,7 @@ test('cv/googlephotos.html loads cv/images.json, searches, and closes lightbox w
 });
 
 test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', async ({ page }) => {
-  test.setTimeout(IS_LIVE ? 240000 : 120000);
+  test.setTimeout(IS_LIVE ? 240000 : 180000);
   await stubHeavyWeights(page);
 
   const localPages = [
@@ -157,6 +157,31 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
 
     const html = await page.content();
     expect(html, `reference marker in ${item.path}`).toContain(item.refText);
+
+    if (item.path === '/cv/dem-to-glb.html') {
+      expect(html).toContain('This dataset is produced by Google.');
+      expect(html).toContain('10.31223/X55N75');
+      await page.locator('#tabLocal').click();
+      await expect(page.locator('#panelLocal')).toBeVisible();
+      await expect(page.locator('#convertBtn')).toBeVisible();
+      await page.locator('#tabGem15').click();
+      await expect(page.locator('#gem15GenerateBtn')).toBeVisible();
+
+      await page.locator('#gem15Presets button', { hasText: 'Jodhpur (Mehrangarh)' }).click();
+      await page.locator('#gem15GridSize').selectOption('256');
+      await page.locator('#gem15Layer').selectOption('dtm');
+      await page.locator('#gem15Overlay').selectOption('none-hypsometric');
+      await page.locator('#gem15GenerateBtn').click();
+      await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
+      await expect(page.locator('#viewer')).toHaveAttribute('src', /^blob:/);
+      await expect(page.locator('#downloadBtn')).toBeVisible();
+
+      await page.locator('#gem15Layer').selectOption('dsm');
+      await page.locator('#gem15Overlay').selectOption('esri');
+      await page.locator('#gem15GenerateBtn').click();
+      await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
+      await expect(page.locator('#status.notification')).toContainText('Esri');
+    }
 
     if (item.path === '/cv/Neuron_Factors.html') {
       const selectedModel = await page.locator('#model-select').inputValue();

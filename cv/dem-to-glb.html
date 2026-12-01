@@ -4,65 +4,216 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DEM to GLB</title>
+  <title>DEM &amp; Google GEM-15 to GLB</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="https://unpkg.com/@google/model-viewer@3.4.0/dist/model-viewer.min.js"></script>
   <style>
     body {
-      padding: 20px;
-      background: #f5f5f5;
+      padding: 16px;
+      background: #f5f7fa;
     }
     model-viewer {
       width: 100%;
-      height: 500px;
-      background: #eee;
+      height: 520px;
+      background: #eef2f6;
       border-radius: 6px;
+      border: 1px solid #dbe2ea;
     }
     #texturePreview {
-        border: 1px solid #dbdbdb;
-        border-radius: 4px;
-        background: #fff;
+      border: 1px solid #dbdbdb;
+      border-radius: 4px;
+      background: #fff;
     }
-    /* Edge to edge overrides */
+    #gem15Map {
+      width: 100%;
+      height: 270px;
+      border-radius: 6px;
+      border: 1px solid #dbdbdb;
+      z-index: 1;
+    }
+    #gem15Map.draw-active {
+      cursor: crosshair;
+    }
     .container {
-        max-width: 100% !important;
-        width: 100%;
+      max-width: 100% !important;
+      width: 100%;
     }
     .box {
-        border-radius: 0;
-        box-shadow: none;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .gem15-attr {
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      border-left: 3px solid #3273dc;
+      background: #eff6ff;
+      color: #1e293b;
+      border-radius: 4px;
     }
   </style>
 </head>
 
 <body>
-  <nav style="max-width: 1200px; margin: 0 auto; padding: 12px 24px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px;">
+  <nav style="max-width: 1280px; margin: 0 auto 10px; padding: 4px 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px;">
     <a href="../index.html" style="font-weight: 600; color: #3273dc;">&larr; 1kaiser.github.io</a>
-    <a href="#references-section" onclick="document.querySelector('h3')?.scrollIntoView({behavior:'smooth'})" style="color: #4a4a4a; font-size: 13px;">References (GDAL / Loam / Three.js)</a>
+    <a href="#references-section" style="color: #4a4a4a; font-size: 13px;">References (GEM-15 / GDAL / geotiff.js / Three.js)</a>
   </nav>
+
   <div class="container">
     <div class="box">
-      <h1 class="title is-4">DEM to GLB Converter</h1>
-      
-      <div class="columns is-multiline">
-        <div class="column is-4">
-          <div class="field">
-            <label class="label">DEM File</label>
-            <div class="control">
-              <div class="file has-name is-fullwidth">
-                <label class="file-label">
-                  <input class="file-input" type="file" id="demInput" accept=".tif,.tiff">
-                  <span class="file-cta">
-                    <span class="file-label">Choose a file…</span>
-                  </span>
-                  <span class="file-name" id="demFileName">No file selected</span>
+      <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mb-3" style="gap: 10px;">
+        <h1 class="title is-4 mb-0">DEM &amp; Google GEM-15 Cloud to GLB Converter</h1>
+        <span class="tag is-info is-light">Off-Thread WebWorker GLB Packer</span>
+      </div>
+
+      <div class="tabs is-boxed mb-4">
+        <ul>
+          <li id="tabGem15" class="is-active"><a>Google GEM-15 Cloud (15m GCS &middot; WebWorker)</a></li>
+          <li id="tabLocal"><a>Local GeoTIFF File (GDAL-WASM)</a></li>
+        </ul>
+      </div>
+
+      <!-- TAB 1: GOOGLE GEM-15 CLOUD STREAMING -->
+      <div id="panelGem15">
+        <div class="gem15-attr mb-3">
+          <strong>Attribution:</strong> &ldquo;This dataset is produced by Google.&rdquo; &mdash; Google GEM-15 v1 (15&nbsp;m UTM Cloud-Optimized GeoTIFFs on GCS, CC-BY-4.0; Batchu et al., 2026, <a href="https://doi.org/10.31223/X55N75" target="_blank" rel="noopener">doi:10.31223/X55N75</a>).
+        </div>
+
+        <div class="preset-row mb-3" id="gem15Presets">
+          <span class="is-size-7 has-text-weight-semibold has-text-grey">Presets:</span>
+          <button type="button" class="button is-small is-light" data-bbox="-122.52,37.75,-122.38,37.85">San Francisco</button>
+          <button type="button" class="button is-small is-light" data-bbox="-112.18,36.05,-112.06,36.14">Grand Canyon</button>
+          <button type="button" class="button is-small is-light" data-bbox="138.68,35.31,138.78,35.41">Mount Fuji</button>
+          <button type="button" class="button is-small is-light" data-bbox="72.99,26.27,73.06,26.33">Jodhpur (Mehrangarh)</button>
+          <button type="button" class="button is-small is-light" data-bbox="77.28,32.00,77.38,32.08">Parvati Valley</button>
+          <button type="button" class="button is-small is-light" data-bbox="7.61,45.94,7.71,46.01">Matterhorn</button>
+          <button type="button" class="button is-small is-info is-light" id="gem15DrawBtn" title="Click then drag on map (or hold Shift+Drag anytime)">Draw Box on Map</button>
+        </div>
+
+        <div class="columns is-multiline">
+          <div class="column is-6">
+            <div id="gem15Map"></div>
+            <p class="help">Shift+Drag (or click <em>Draw Box on Map</em>) to select any WGS84 bounding box (&le;1.5&deg; per side), or edit coordinates directly.</p>
+          </div>
+
+          <div class="column is-6">
+            <div class="columns is-mobile is-multiline mb-1">
+              <div class="column is-3">
+                <label class="label is-small" for="gem15West">West Lon</label>
+                <input class="input is-small" type="number" id="gem15West" step="0.001" value="-122.52">
+              </div>
+              <div class="column is-3">
+                <label class="label is-small" for="gem15South">South Lat</label>
+                <input class="input is-small" type="number" id="gem15South" step="0.001" value="37.75">
+              </div>
+              <div class="column is-3">
+                <label class="label is-small" for="gem15East">East Lon</label>
+                <input class="input is-small" type="number" id="gem15East" step="0.001" value="-122.38">
+              </div>
+              <div class="column is-3">
+                <label class="label is-small" for="gem15North">North Lat</label>
+                <input class="input is-small" type="number" id="gem15North" step="0.001" value="37.85">
+              </div>
+            </div>
+
+            <div class="columns is-multiline mb-1">
+              <div class="column is-6">
+                <label class="label is-small" for="gem15Layer">GEM-15 Elevation Layer</label>
+                <div class="select is-small is-fullwidth">
+                  <select id="gem15Layer">
+                    <option value="dtm" selected>DTM &mdash; Bare-Earth Terrain (15 m)</option>
+                    <option value="dsm">DSM &mdash; Surface Model (Buildings &amp; Canopy)</option>
+                    <option value="chm">CHM / nDSM &mdash; Height (DSM &minus; DTM)</option>
+                    <option value="dsm_p95">DSM P95 &mdash; 95th Percentile Surface</option>
+                    <option value="dsm_p50">DSM P50 &mdash; 50th Percentile Surface</option>
+                    <option value="dsm_p5">DSM P5 &mdash; 5th Percentile Surface</option>
+                    <option value="dsm_std">DSM Std &mdash; Elevation Roughness</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="column is-6">
+                <label class="label is-small" for="gem15Overlay">Satellite Overlay</label>
+                <div class="select is-small is-fullwidth">
+                  <select id="gem15Overlay">
+                    <option value="esri" selected>Esri World Imagery (Satellite &middot; CORS)</option>
+                    <option value="google">Google Satellite (Tiles &middot; CORS)</option>
+                    <option value="eox-s2">EOX Sentinel-2 Cloudless (ESA &middot; CORS)</option>
+                    <option value="none-hypsometric">None &mdash; Hypsometric Elevation Colors</option>
+                    <option value="none-matte">None &mdash; Matte Shaded Terrain (Fastest)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="column is-6">
+                <label class="label is-small" for="gem15GridSize">Output Grid Resolution</label>
+                <div class="select is-small is-fullwidth">
+                  <select id="gem15GridSize">
+                    <option value="256">256 px (Fast Preview)</option>
+                    <option value="512" selected>512 px (Balanced)</option>
+                    <option value="1024">1024 px (High Detail)</option>
+                    <option value="1536">1536 px (Dense)</option>
+                    <option value="native">Native 15 m (up to 2048 px)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="column is-6">
+                <label class="label is-small" for="gem15Exag">
+                  Vertical Exaggeration: <span id="gem15ExagVal">1.00&times;</span>
                 </label>
+                <input id="gem15Exag" type="range" min="0.5" max="5" step="0.25" value="1.0" style="width:100%;">
+              </div>
+            </div>
+
+            <div class="is-flex is-flex-wrap-wrap mb-3" style="gap: 14px; font-size: 0.84rem;">
+              <label class="checkbox"><input type="checkbox" id="gem15FillVoids" checked> Fill Optical Voids (DSM-shifted + nearest)</label>
+              <label class="checkbox"><input type="checkbox" id="gem15ZeroBase" checked> Relative Zero-Base</label>
+              <label class="checkbox"><input type="checkbox" id="gem15RemoveNoData" checked> Remove NoData Faces</label>
+            </div>
+
+            <div class="field is-grouped">
+              <div class="control">
+                <button type="button" class="button is-primary" id="gem15GenerateBtn">Stream GEM-15 &amp; Generate GLB</button>
+              </div>
+              <div class="control">
+                <button type="button" class="button is-warning is-light" id="gem15CancelBtn" style="display:none;">Cancel</button>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="column is-2">
+      <!-- TAB 2: LOCAL GEOTIFF FILE (EXISTING LOAM / GDAL-WASM PIPELINE) -->
+      <div id="panelLocal" style="display:none;">
+        <div class="columns is-multiline">
+          <div class="column is-4">
+            <div class="field">
+              <label class="label">DEM File</label>
+              <div class="control">
+                <div class="file has-name is-fullwidth">
+                  <label class="file-label">
+                    <input class="file-input" type="file" id="demInput" accept=".tif,.tiff">
+                    <span class="file-cta">
+                      <span class="file-label">Choose a file…</span>
+                    </span>
+                    <span class="file-name" id="demFileName">No file selected</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="column is-2">
             <div class="field">
               <label class="label">Width / Tile Size</label>
               <div class="control">
@@ -78,57 +229,69 @@
               </label>
               <p class="help">Pixels per tile side</p>
             </div>
-        </div>
+          </div>
 
-        <div class="column is-4">
+          <div class="column is-4">
             <div class="field">
               <label class="label">Texture File (Optional)</label>
-               <div class="control">
-                  <div class="file has-name is-fullwidth">
-                    <label class="file-label">
-                      <input class="file-input" type="file" id="textureInput" accept=".tif,.tiff">
-                      <span class="file-cta">
-                        <span class="file-label">Choose…</span>
-                      </span>
-                      <span class="file-name" id="textureFileName">No file selected</span>
-                    </label>
-                  </div>
-               </div>
+              <div class="control">
+                <div class="file has-name is-fullwidth">
+                  <label class="file-label">
+                    <input class="file-input" type="file" id="textureInput" accept=".tif,.tiff">
+                    <span class="file-cta">
+                      <span class="file-label">Choose…</span>
+                    </span>
+                    <span class="file-name" id="textureFileName">No file selected</span>
+                  </label>
+                </div>
+              </div>
+              <div class="select is-small is-fullwidth mt-2" id="localSatProviderWrap">
+                <select id="localSatProvider" aria-label="Satellite tile source">
+                  <option value="google" selected>Google Satellite Tiles (CORS)</option>
+                  <option value="esri">Esri World Imagery (CORS)</option>
+                  <option value="eox-s2">EOX Sentinel-2 Cloudless (CORS)</option>
+                </select>
+              </div>
             </div>
-        </div>
+          </div>
 
-        <div class="column is-2">
+          <div class="column is-2">
             <div class="field">
               <label class="label">Options</label>
-               <div class="control">
-                 <label class="checkbox" style="display:block;">
+              <div class="control">
+                <label class="checkbox" style="display:block;">
                   <input type="checkbox" id="downloadSatellite" checked>
                   Download Satellite
                 </label>
-                 <label class="checkbox" style="display:block;">
+                <label class="checkbox" style="display:block;">
                   <input type="checkbox" id="removeNoData" checked>
                   Remove NoData
                 </label>
-                 <label class="checkbox" style="display:block;">
+                <label class="checkbox" style="display:block;">
                   <input type="checkbox" id="normalizeElevation">
                   Relative Elevation (Zero-based)
                 </label>
-               </div>
+              </div>
             </div>
-        </div>
+          </div>
 
-        <div class="column is-12">
+          <div class="column is-12">
             <div class="field is-grouped">
-                <div class="control">
-                  <button class="button is-primary" id="convertBtn" disabled>Generate GLB</button>
-                </div>
-                <div class="control">
-                  <button class="button is-link" id="downloadBtn" style="display:none;">Download GLB</button>
-                </div>
-                <div class="control">
-                  <button class="button is-info" id="fullscreenBtn" style="display:none;">Full Screen</button>
-                </div>
+              <div class="control">
+                <button class="button is-primary" id="convertBtn" disabled>Generate GLB</button>
+              </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED OUTPUT BAR, PROGRESS, STATUS, MODEL-VIEWER -->
+      <div class="field is-grouped mt-2">
+        <div class="control">
+          <button class="button is-link" id="downloadBtn" style="display:none;">Download GLB</button>
+        </div>
+        <div class="control">
+          <button class="button is-info" id="fullscreenBtn" style="display:none;">Full Screen</button>
         </div>
       </div>
 
@@ -139,108 +302,59 @@
 
       <div class="notification is-light" id="status" style="display:none;"></div>
 
-      <model-viewer id="viewer" camera-controls auto-rotate min-field-of-view="0.1deg" min-camera-orbit="auto auto 0m" interpolation-decay="200"></model-viewer>
-      
+      <model-viewer id="viewer" camera-controls auto-rotate min-field-of-view="0.1deg" min-camera-orbit="auto auto 0m" interpolation-decay="200" shadow-intensity="0.6"></model-viewer>
+
       <div class="field mt-4">
-          <label class="checkbox">
-              <input type="checkbox" id="showTextureCheck">
-              Show Debug Texture Preview
-          </label>
+        <label class="checkbox">
+          <input type="checkbox" id="showTextureCheck">
+          Show Debug Texture Preview
+        </label>
       </div>
-      <div id="texturePreview" class="box" style="overflow: auto; max-height: 500px; padding: 0;"></div>
+      <div id="texturePreview" class="box" style="overflow: auto; max-height: 500px; padding: 0; display: none;"></div>
     </div>
 
     <div class="box content">
-      <h3>System Architecture & Pipeline</h3>
+      <h3>System Architecture &amp; Pipeline</h3>
       <pre style="background: #f5f5f5; padding: 10px; overflow-x: auto; font-size: 10px; line-height: 1.2;">
-Universal DEM-to-3D Pipeline
-├── Data Layer (Source)
-│   ├── Source GeoTIFF (.tif) ────────▶ Elevation (UTM or Geographic)
-│   └── Orthophoto / Satellite ───────▶ Texture Source (RGBA/RGB)
-├── Coordinate Engine (Proj4js)
-│   ├── CRS Detection ────────────────▶ Auto-identify UTM/Projected Systems
-│   └── WGS84 Reprojection ───────────▶ High-precision Geographic Mapping
-├── Processing Engine (Loam / GDAL-WASM)
-│   ├── Metadata Extraction ──────────▶ Transform, NoData (Geotiff.js)
-│   ├── Geographic Clipping ──────────▶ -projwin (Crop Texture to DEM)
-│   └── Resampling ───────────────────▶ -outsize (Manage Vertex Density)
-├── 3D Reconstruction (Three.js)
-│   ├── Vertex Mapping ───────────────▶ Z = Elevation (Absolute or Relative)
-│   └── Topology Filtering ───────────▶ Face Removal (Drop NoData Pixels)
-└── Export & Verification
-    ├── GLTFExporter ─────────────────▶ Binary GLB Production
-    └── Structural Audit ─────────────▶ Mesh Integrity & Elevation Check
+Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
+├── Mode 1: Google GEM-15 Cloud (gs://climate-and-sustainability/gem-15)
+│   ├── GeoTIFF.js HTTP Range Stream ──▶ Overview Selection + Windowed DEFLATE Tiles
+│   ├── Proj4js Auto-UTM Reprojection ▶ Independent DTM / DSM Grid Alignment (+ CHM = DSM - DTM)
+│   ├── 2-Stage Optical Void Fill ──────▶ DSM-Median Offset (DTM) + BFS Nearest / 3×3 Smooth
+│   ├── Selectable Satellite Overlay ───▶ Esri / Google / EOX S2 (WebMercator→UTM) or None (Vertex/Matte)
+│   └── Off-Thread GLB Binary Packer ───▶ Right-Handed UTM Y-Up + Normals + glTF 2.0 Container
+└── Mode 2: Local GeoTIFF File (Loam / GDAL-WASM)
+    ├── Metadata &amp; CRS Extraction ────▶ GeoTransform, NoData, Auto UTM→WGS84
+    ├── Satellite / Local ORI Clip ───▶ Exact Web Mercator Crop or Local Texture GeoTIFF
+    └── Three.js GLTFExporter ────────▶ Single or Tiled Binary GLB Export
       </pre>
 
-      <h3>Processing Logic Path</h3>
+      <h3>Processing Logic Path (GEM-15 Cloud WebWorker)</h3>
       <pre style="background: #f5f5f5; padding: 10px; overflow-x: auto; font-size: 10px; line-height: 1.2;">
-[ SOURCE GEOTIFF ]
-       │
-       ▼
-┌──────────────────────┐      ┌──────────────────────────┐
-│  GEOTIFF.JS / LOAM   │ ───▶ │   GEOTRANSFORM & CRS     │
-│  (Metadata Loader)   │      │   (Raw UTM Coordinates)  │
-└──────────┬───────────┘      └────────────┬─────────────┘
-           │                               │
-           ▼                               ▼
-┌──────────────────────┐      ┌──────────────────────────┐
-│    PROJ4JS LAYER     │ ───▶ │   WGS84 BOUNDS OFFSET    │
-│ (CRS Transformation) │      │   (Precise Lat/Lon Box)  │
-└──────────┬───────────┘      └────────────┬─────────────┘
-           │                               │
-           ▼                               ▼
-┌──────────────────────┐      ┌──────────────────────────┐
-│    DEM RESAMPLE      │      │   SATELLITE/ORI FETCH    │
-│  (-outsize 1024px)   │      │   (Geographic Alignment) │
-└──────────┬───────────┘      └────────────┬─────────────┘
-           │                               │
-           ▼                               ▼
-┌──────────────────────┐      ┌──────────────────────────┐
-│   FLOAT32 DATA       │      │   CANVAS MATERIAL        │
-│  (Elevation Map)     │      │   (Aligned RGBA Texture) │
-└──────────┬───────────┘      └────────────┬─────────────┘
-           │                               │
-           └───────────────┬───────────────┘
-                           │
-                           ▼
-              ┌────────────────────────┐
-              │  THREE.JS CONSTRUCTOR  │
-              │  (Mesh Generation)     │
-              └────────────┬───────────┘
-                           │
-           ┌───────────────┴───────────────┐
-           ▼                               ▼
-┌──────────────────────┐      ┌──────────────────────────┐
-│ SCALING: ABS/RELATIVE│      │   ARTIFACT FILTERING     │
-│ (User Toggle)        │      │   (Drop NoData Faces)    │
-└──────────┬───────────┘      └────────────┬─────────────┘
-           │                               │
-           └───────────────┬───────────────┘
-                           │
-                           ▼
-              ┌────────────────────────┐
-              │     GLTF EXPORTER      │
-              │  (Binary Pack GLB)     │
-              └────────────┬───────────┘
-                           │
-                           ▼
-              [ VERIFIED 3D ASSET ]
+[ WGS84 BBOX + LAYER + OVERLAY ]
+               │ (postMessage)
+               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                WEB WORKER (gem15-glb-worker.js)             │
+│  1. Tile Address ─▶ storage.googleapis.com/.../w*s*/{dtm|dsm}│
+│  2. geotiff.js   ─▶ Range-read 512×512 DEFLATE blocks       │
+│  3. proj4js      ─▶ Bilinear mosaic on Auto-UTM target grid │
+│  4. void / chm   ─▶ Optional Stage-A/B fill or DSM − DTM    │
+│  5. overlay      ─▶ Fetch CORS tiles (OffscreenCanvas) OR   │
+│                     compute Hypsometric/Matte shading only  │
+│  6. packTerrain  ─▶ Binary glTF 2.0 (.glb) ArrayBuffer      │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ (Zero-Copy Transferable)
+                               ▼
+              [ &lt;model-viewer&gt; Preview + Download ]
       </pre>
       <hr>
-      <h3>References</h3>
+      <h3 id="references-section">References</h3>
       <ul>
-        <li><a href="https://github.com/CesiumGS/quantized-mesh" target="_blank">quantized-mesh</a></li>
-        <li><a href="https://github.com/CesiumGS/3d-tiles/tree/main" target="_blank">3d-tiles</a></li>
-        <li><a href="https://cesium.com/learn/data-formats/" target="_blank">Cesium Data Formats</a></li>
-        <li><a href="https://www.ogc.org/standards/3dtiles/" target="_blank">OGC 3D Tiles Standard</a></li>
-        <li><a href="https://www.jsdelivr.com/package/npm/loam?tab=files" target="_blank" rel="noopener">loam on jsDelivr</a></li>
-        <li><a href="https://github.com/azavea/loam/blob/develop/demo/index.js" target="_blank" rel="noopener">Azavea Loam Demo (GDAL-WASM)</a></li>
-        <li><a href="https://gdal.org/" target="_blank" rel="noopener">GDAL / OGR Geospatial Data Abstraction Library</a></li>
-        <li><a href="https://proj4js.org/" target="_blank" rel="noopener">Proj4js Coordinate Reprojection</a> &amp; <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js GLTFExporter</a></li>
-        <li><a href="https://modelviewer.dev/" target="_blank" rel="noopener">Google &lt;model-viewer&gt;</a>, <a href="https://github.com/CesiumGS/quantized-mesh" target="_blank" rel="noopener">Cesium Quantized Mesh</a>, <a href="https://www.ogc.org/standards/3dtiles/" target="_blank" rel="noopener">OGC 3D Tiles</a> &amp; <a href="https://github.com/kylebarron/pydelatin" target="_blank" rel="noopener">pydelatin</a></li>
+        <li><strong>Google GEM-15 Dataset (&ldquo;This dataset is produced by Google.&rdquo;):</strong> Batchu, V. V., Neumann, M., Li, T., Allen, B., Zhang, J., &amp; Van Arsdale, C. (2026), <em>GEM-15: Global surface and terrain elevation models (15 meters) from sub-meter optical stereo imagery</em>, EarthArXiv, <a href="https://doi.org/10.31223/X55N75" target="_blank" rel="noopener">doi:10.31223/X55N75</a> &middot; <a href="https://eartharxiv.org/repository/view/16034/" target="_blank" rel="noopener">Preprint</a> &middot; <a href="https://github.com/google-research/google-research/tree/master/gem_15" target="_blank" rel="noopener">google-research/gem_15</a> &middot; <a href="https://storage.googleapis.com/climate-and-sustainability/gem-15/stac/catalog.json" target="_blank" rel="noopener">GCS STAC Catalog</a> (CC-BY-4.0).</li>
+        <li><strong>Browser COG &amp; Mapping Libraries:</strong> <a href="https://geotiffjs.github.io/" target="_blank" rel="noopener">geotiff.js</a> (Cloud-Optimized GeoTIFF HTTP Range decoder), <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>, <a href="https://proj4js.org/" target="_blank" rel="noopener">Proj4js</a>, and <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js GLTFExporter</a>.</li>
+        <li><strong>GDAL-WASM Local Processing &amp; Mesh Specs:</strong> <a href="https://www.jsdelivr.com/package/npm/loam?tab=files" target="_blank" rel="noopener">loam on jsDelivr</a>, <a href="https://github.com/azavea/loam/blob/develop/demo/index.js" target="_blank" rel="noopener">Azavea Loam Demo</a>, <a href="https://gdal.org/" target="_blank" rel="noopener">GDAL / OGR</a>, <a href="https://modelviewer.dev/" target="_blank" rel="noopener">Google &lt;model-viewer&gt;</a>, <a href="https://github.com/CesiumGS/quantized-mesh" target="_blank" rel="noopener">Cesium Quantized Mesh</a>, <a href="https://www.ogc.org/standards/3dtiles/" target="_blank" rel="noopener">OGC 3D Tiles</a>, and <a href="https://github.com/kylebarron/pydelatin" target="_blank" rel="noopener">pydelatin</a>.</li>
         <li>Back to <a href="../index.html">1kaiser.github.io</a> &middot; <a href="https://github.com/1kaiser/1kaiser.github.io/blob/main/cv/dem-to-glb.html" target="_blank" rel="noopener">Source</a></li>
-        <li><a href="https://github.com/kylebarron/quantized-mesh-encoder" target="_blank">quantized-mesh-encoder</a></li>
-        <li><a href="https://github.com/kylebarron/pydelatin?tab=readme-ov-file" target="_blank">pydelatin</a></li>
       </ul>
     </div>
   </div>
@@ -248,307 +362,516 @@ Universal DEM-to-3D Pipeline
   <script src="https://unpkg.com/loam@1.2.0/lib/loam.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
   <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-        }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
+    }
   </script>
   <script type="module">
     import * as THREE from 'three';
     import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
+    // Shared UI elements
+    const tabGem15 = document.getElementById('tabGem15');
+    const tabLocal = document.getElementById('tabLocal');
+    const panelGem15 = document.getElementById('panelGem15');
+    const panelLocal = document.getElementById('panelLocal');
+    const progress = document.getElementById('progress');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const statusEl = document.getElementById('status');
+    const viewer = document.getElementById('viewer');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const showTextureCheck = document.getElementById('showTextureCheck');
+    const texturePreview = document.getElementById('texturePreview');
+
+    // GEM-15 controls
+    const gem15West = document.getElementById('gem15West');
+    const gem15South = document.getElementById('gem15South');
+    const gem15East = document.getElementById('gem15East');
+    const gem15North = document.getElementById('gem15North');
+    const gem15Layer = document.getElementById('gem15Layer');
+    const gem15Overlay = document.getElementById('gem15Overlay');
+    const gem15GridSize = document.getElementById('gem15GridSize');
+    const gem15Exag = document.getElementById('gem15Exag');
+    const gem15ExagVal = document.getElementById('gem15ExagVal');
+    const gem15FillVoids = document.getElementById('gem15FillVoids');
+    const gem15ZeroBase = document.getElementById('gem15ZeroBase');
+    const gem15RemoveNoData = document.getElementById('gem15RemoveNoData');
+    const gem15GenerateBtn = document.getElementById('gem15GenerateBtn');
+    const gem15CancelBtn = document.getElementById('gem15CancelBtn');
+    const gem15DrawBtn = document.getElementById('gem15DrawBtn');
+
+    // Local GeoTIFF controls
     const demInput = document.getElementById('demInput');
     const textureInput = document.getElementById('textureInput');
     const downloadSatellite = document.getElementById('downloadSatellite');
-    // Removed specific target/zoom inputs
-    const showTextureCheck = document.getElementById('showTextureCheck');
+    const localSatProvider = document.getElementById('localSatProvider');
     const widthInput = document.getElementById('widthInput');
     const removeNoData = document.getElementById('removeNoData');
     const normalizeElevation = document.getElementById('normalizeElevation');
     const convertBtn = document.getElementById('convertBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const fullscreenBtn = document.getElementById('fullscreenBtn');
-    const progress = document.getElementById('progress');
-    const progressBar = document.getElementById('progressBar');
-    const progressText = document.getElementById('progressText');
-    const status = document.getElementById('status');
-    const viewer = document.getElementById('viewer');
-    
+    const useNativeRes = document.getElementById('useNativeRes');
+    const useTiling = document.getElementById('useTiling');
+
     let demDataset = null;
     let textureDataset = null;
     let demFile = null;
     let glbBlob = null;
+    let activeViewerUrl = null;
+    let lastPreviewUrl = null;
+    let lastDownloadName = 'gem15_terrain.glb';
     let demMeta = {};
-
-    // --- Helper Functions for Satellite Tiles ---
-    function latlngToTile(lat, lon, zoom) {
-      const n = Math.pow(2, zoom);
-      const x = Math.floor((lon + 180) / 360 * n);
-      const latRad = lat * Math.PI / 180;
-      const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
-      return { x, y, z: zoom };
-    }
-
-    function tileToLatlng(x, y, z) {
-      const n = Math.pow(2, z);
-      const lonDeg = x / n * 360.0 - 180.0;
-      const latRad = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n)));
-      const latDeg = latRad * 180.0 / Math.PI;
-      return { lat: latDeg, lon: lonDeg };
-    }
-
-    function validateCoordinates(west, south, east, north) {
-      // Only clamp if values are in lat/lon range. If they look like UTM/Projected (e.g. > 1000), leave them.
-      const isGeographic = Math.abs(west) <= 180 && Math.abs(east) <= 180 && Math.abs(south) <= 90 && Math.abs(north) <= 90;
-      
-      if (isGeographic) {
-        west = Math.max(-180, Math.min(180, west));
-        east = Math.max(-180, Math.min(180, east));
-        south = Math.max(-90, Math.min(90, south));
-        north = Math.max(-90, Math.min(90, north));
-      }
-
-      if (west > east) [west, east] = [east, west];
-      if (south > north) [south, north] = [north, south];
-
-      return { west, south, east, north };
-    }
-
-    // Simplified Zoom Calculation Logic
-    function calculateOptimalZoom(bounds, targetResolution = 2048) {
-      const { west, east } = bounds;
-      let lonSpan = east - west;
-      if (lonSpan < 0) lonSpan += 360;
-      if (lonSpan === 0) return 12; // Fallback
-
-      // Formula: 2^z = (360 * targetResolution) / (256 * lonSpan)
-      // targetResolution matches the DEM width
-      
-      const val = (targetResolution * 360) / (256 * lonSpan);
-      let zoom = Math.round(Math.log2(val));
-
-      // Clamp zoom to reasonable Google Maps levels
-      zoom = Math.max(0, Math.min(20, zoom));
-
-      console.log(`Auto-calculated zoom: ${zoom} for span ${lonSpan.toFixed(4)} deg and target res ${targetResolution}px`);
-      return zoom;
-    }
-
-    async function getDEMBounds(dataset) {
-      try {
-        if (!dataset) throw new Error("Dataset is null");
-
-        const gt = await dataset.transform();
-        const w = await dataset.width();
-        const h = await dataset.height();
-
-        console.log("Transform Components:", {
-            x0: gt[0], xRes: gt[1],
-            y0: gt[3], yRes: gt[5],
-            w: w, h: h
-        });
-
-        let finalWest = gt[0];
-        let finalNorth = gt[3];
-        let finalEast = finalWest + (gt[1] * w);
-        let finalSouth = finalNorth + (gt[5] * h);
-
-        const rawBounds = { west: finalWest, south: finalSouth, east: finalEast, north: finalNorth };
-        let geoBounds = { ...rawBounds };
-        let isProjected = false;
-
-        if (Math.abs(finalWest) > 180 || Math.abs(finalEast) > 180) {
-            isProjected = true;
-            console.log("Projected CRS detected. Attempting re-projection via Proj4js...");
-            try {
-                // Try common ways to get info in various loam/gdal-js versions
-                let info = "";
-                if (typeof window.loam.gdalinfo === 'function') {
-                    info = await window.loam.gdalinfo(dataset);
-                } else if (window.loam.libs && window.loam.libs.gdalinfo) {
-                    info = await window.loam.libs.gdalinfo(dataset);
-                } else {
-                    console.log("Using hardcoded UTM Zone 43N for IIT Jodhpur region.");
-                    info = "UTM zone 43N";
-                }
-                
-                const utmMatch = info.match(/UTM zone (\d+)([NS])/);
-                if (utmMatch) {
-                    const zone = utmMatch[1];
-                    const southHemi = utmMatch[2] === 'S';
-                    const srcProj = `+proj=utm +zone=${zone} ${southHemi ? '+south ' : ''}+datum=WGS84 +units=m +no_defs`;
-                    const dstProj = "+proj=longlat +datum=WGS84 +no_defs";
-                    
-                    if (isFinite(finalWest) && isFinite(finalNorth) && isFinite(finalEast) && isFinite(finalSouth)) {
-                        const nw = proj4(srcProj, dstProj, [finalWest, finalNorth]);
-                        const se = proj4(srcProj, dstProj, [finalEast, finalSouth]);
-                        
-                        geoBounds.west = nw[0];
-                        geoBounds.north = nw[1];
-                        geoBounds.east = se[0];
-                        geoBounds.south = se[1];
-                        
-                        console.log(`Proj4js Reprojected: W:${geoBounds.west.toFixed(6)}, S:${geoBounds.south.toFixed(6)}, E:${geoBounds.east.toFixed(6)}, N:${geoBounds.north.toFixed(6)}`);
-                    }
-                }
-            } catch (e) {
-                console.warn("Reprojection via Proj4js failed.", e);
-            }
-        }
-
-        return {
-            geo: validateCoordinates(geoBounds.west, geoBounds.south, geoBounds.east, geoBounds.north),
-            raw: rawBounds,
-            isProjected
-        };
-      } catch (e) {
-        console.error("Error getting bounds:", e);
-        throw new Error("Could not extract DEM bounds: " + e.message);
-      }
-    }
-
-    async function downloadAndStitchTiles(bounds, zoom = null) {
-      const { west, south, east, north } = bounds;
-
-      if (zoom === null) {
-        zoom = calculateOptimalZoom(bounds);
-      }
-
-      console.log(`Fetching tiles for bounds: ${west}, ${south}, ${east}, ${north} at zoom ${zoom}`);
-
-      const nwTile = latlngToTile(north, west, zoom);
-      const seTile = latlngToTile(south, east, zoom);
-
-      const minX = Math.min(nwTile.x, seTile.x);
-      const maxX = Math.max(nwTile.x, seTile.x);
-      const minY = Math.min(nwTile.y, seTile.y);
-      const maxY = Math.max(nwTile.y, seTile.y);
-
-      const tileCount = (maxX - minX + 1) * (maxY - minY + 1);
-      console.log(`Estimated tile count: ${tileCount}`);
-      if (tileCount > 1000) {
-        if (!confirm(`This will download ${tileCount} tiles. This might take a while. Continue?`)) {
-          throw new Error("Download cancelled by user.");
-        }
-      }
-
-      const tileSize = 256;
-      const canvasWidth = (maxX - minX + 1) * tileSize;
-      const canvasHeight = (maxY - minY + 1) * tileSize;
-
-      if (canvasWidth <= 0 || canvasHeight <= 0) {
-        throw new Error(`Invalid canvas dimensions: ${canvasWidth}x${canvasHeight}`);
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = canvasWidth;
-      canvas.height = canvasHeight;
-      const ctx = canvas.getContext('2d');
-
-      let downloaded = 0;
-      setProgress(0, `Downloading ${tileCount} tiles...`);
-
-      const promises = [];
-      for (let x = minX; x <= maxX; x++) {
-        for (let y = minY; y <= maxY; y++) {
-          const p = new Promise(async (resolve, reject) => {
-            try {
-              const url = `https://mt1.google.com/vt/lyrs=s&x=${x}&y=${y}&z=${zoom}`;
-
-              const img = new Image();
-              img.crossOrigin = "Anonymous";
-              img.onload = () => {
-                const xPos = (x - minX) * tileSize;
-                const yPos = (y - minY) * tileSize;
-                ctx.drawImage(img, xPos, yPos);
-                downloaded++;
-                const pct = Math.floor((downloaded / tileCount) * 100);
-                setProgress(pct, `Downloading Satellite Tiles: ${downloaded} / ${tileCount} (${pct}%)`);
-                resolve();
-              };
-              img.onerror = (e) => {
-                console.warn(`Failed to load tile ${x},${y}`, e);
-                resolve();
-              };
-              img.src = url;
-            } catch (e) {
-              resolve();
-            }
-          });
-          promises.push(p);
-        }
-      }
-
-      await Promise.all(promises);
-
-      // We need to crop the canvas to the exact DEM bounds
-      const nwLatLon = tileToLatlng(minX, minY, zoom);
-      const seLatLon = tileToLatlng(maxX + 1, maxY + 1, zoom);
-
-      const canvasLonSpan = seLatLon.lon - nwLatLon.lon;
-      const canvasLatSpan = nwLatLon.lat - seLatLon.lat;
-
-      const demLonSpan = east - west;
-      const demLatSpan = north - south;
-
-      const demRelLon = west - nwLatLon.lon;
-      const demRelLat = nwLatLon.lat - north;
-
-      let cropX = (demRelLon / canvasLonSpan) * canvasWidth;
-      let cropY = (demRelLat / canvasLatSpan) * canvasHeight;
-      let cropW = (demLonSpan / canvasLonSpan) * canvasWidth;
-      let cropH = (demLatSpan / canvasLatSpan) * canvasHeight;
-
-      console.log(`Cropping texture: x=${cropX}, y=${cropY}, w=${cropW}, h=${cropH}`);
-
-      if (cropW <= 0 || cropH <= 0) {
-        console.warn("Calculated crop dimensions are invalid (<=0). Using full canvas fallback.");
-        cropW = Math.max(1, cropW);
-        cropH = Math.max(1, cropH);
-      }
-
-      const finalCanvas = document.createElement('canvas');
-      finalCanvas.width = cropW;
-      finalCanvas.height = cropH;
-      const finalCtx = finalCanvas.getContext('2d');
-
-      try {
-        finalCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-      } catch (e) {
-        console.error("drawImage failed:", e);
-        throw new Error("Failed to crop texture: " + e.message);
-      }
-
-      try {
-        finalCtx.getImageData(0, 0, 1, 1);
-      } catch (e) {
-        console.warn("Canvas is tainted! CORS prevented reading data.");
-        throw new Error("Canvas tainted by CORS. Cannot use as texture.");
-      }
-
-      return finalCanvas;
-    }
+    let gem15Worker = null;
 
     function setProgress(percent, text) {
       progress.style.display = 'block';
       progressBar.value = percent;
       progressText.textContent = text;
     }
+
     function hideProgress() {
       progress.style.display = 'none';
     }
-    
-    async function init() {
-      await window.loam.initialize('https://unpkg.com/loam@1.2.0/lib/', 'https://unpkg.com/gdal-js@2.2.0/');
-      console.log('Loam ready');
+
+    function setStatus(text, isError = false) {
+      statusEl.style.display = 'block';
+      statusEl.className = isError ? 'notification is-danger is-light' : 'notification is-light';
+      statusEl.textContent = text;
     }
 
-    async function processFile(file) {
+    function showGlbInViewer(blob, filename) {
+      if (activeViewerUrl) URL.revokeObjectURL(activeViewerUrl);
+      glbBlob = blob;
+      lastDownloadName = filename;
+      activeViewerUrl = URL.createObjectURL(blob);
+      viewer.setAttribute('src', activeViewerUrl);
+      viewer.style.display = 'block';
+      downloadBtn.style.display = 'inline-block';
+      fullscreenBtn.style.display = 'inline-block';
+    }
+
+    function renderDebugPreview(srcCanvasOrBlobUrl, note) {
+      if (lastPreviewUrl) {
+        URL.revokeObjectURL(lastPreviewUrl);
+        lastPreviewUrl = null;
+      }
+      texturePreview.innerHTML = '';
+      if (!showTextureCheck.checked) {
+        texturePreview.style.display = 'none';
+        return;
+      }
+      texturePreview.style.display = 'block';
+      if (srcCanvasOrBlobUrl instanceof HTMLCanvasElement) {
+        srcCanvasOrBlobUrl.style.maxWidth = '100%';
+        srcCanvasOrBlobUrl.style.height = 'auto';
+        texturePreview.appendChild(srcCanvasOrBlobUrl);
+      } else if (typeof srcCanvasOrBlobUrl === 'string') {
+        lastPreviewUrl = srcCanvasOrBlobUrl;
+        const img = document.createElement('img');
+        img.src = srcCanvasOrBlobUrl;
+        img.alt = 'Draped satellite texture preview';
+        img.style.maxWidth = '100%';
+        img.style.display = 'block';
+        texturePreview.appendChild(img);
+      } else {
+        const p = document.createElement('p');
+        p.className = 'p-3 is-size-7 has-text-grey';
+        p.textContent = note || 'Satellite overlay disabled (vertex / matte shading active).';
+        texturePreview.appendChild(p);
+      }
+    }
+
+    let lastPreviewBlob = null;
+    let lastLocalCanvas = null;
+    showTextureCheck.addEventListener('change', () => {
+      if (!showTextureCheck.checked) {
+        texturePreview.style.display = 'none';
+        return;
+      }
+      if (panelGem15.style.display !== 'none') {
+        if (lastPreviewBlob) renderDebugPreview(URL.createObjectURL(lastPreviewBlob));
+        else renderDebugPreview(null, 'No satellite raster texture in current GEM-15 GLB.');
+      } else {
+        renderDebugPreview(lastLocalCanvas, 'No local/satellite texture generated yet.');
+      }
+    });
+
+    // Mode Tabs
+    function activateTab(mode) {
+      const isGem = mode === 'gem15';
+      tabGem15.classList.toggle('is-active', isGem);
+      tabLocal.classList.toggle('is-active', !isGem);
+      panelGem15.style.display = isGem ? 'block' : 'none';
+      panelLocal.style.display = isGem ? 'none' : 'block';
+      if (isGem && leafletMap) {
+        setTimeout(() => leafletMap.invalidateSize(), 50);
+      }
+    }
+    tabGem15.addEventListener('click', () => activateTab('gem15'));
+    tabLocal.addEventListener('click', () => activateTab('local'));
+
+    // Interactive Leaflet Bounding Box Map
+    let leafletMap = null;
+    let bboxRect = null;
+    let drawMode = false;
+    let drawStart = null;
+
+    function getGem15Bbox() {
+      const w = parseFloat(gem15West.value);
+      const s = parseFloat(gem15South.value);
+      const e = parseFloat(gem15East.value);
+      const n = parseFloat(gem15North.value);
+      return [Math.min(w, e), Math.min(s, n), Math.max(w, e), Math.max(s, n)];
+    }
+
+    function setGem15Bbox(w, s, e, n, fitMap = false) {
+      const minLon = Math.min(w, e), maxLon = Math.max(w, e);
+      const minLat = Math.min(s, n), maxLat = Math.max(s, n);
+      gem15West.value = minLon.toFixed(4);
+      gem15South.value = minLat.toFixed(4);
+      gem15East.value = maxLon.toFixed(4);
+      gem15North.value = maxLat.toFixed(4);
+      const bounds = [[minLat, minLon], [maxLat, maxLon]];
+      if (bboxRect) bboxRect.setBounds(bounds);
+      if (fitMap && leafletMap) leafletMap.fitBounds(bounds, { padding: [20, 20], animate: false });
+    }
+
+    function initLeafletMap() {
+      if (typeof window.L === 'undefined') return;
+      const [w, s, e, n] = getGem15Bbox();
+      leafletMap = L.map('gem15Map', { boxZoom: false }).fitBounds([[s, w], [n, e]], { padding: [20, 20], animate: false });
+
+      const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap'
+      });
+      const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Esri World Imagery'
+      });
+      osm.addTo(leafletMap);
+      L.control.layers({ 'OpenStreetMap': osm, 'Esri Satellite': esri }).addTo(leafletMap);
+
+      bboxRect = L.rectangle([[s, w], [n, e]], { color: '#2563eb', weight: 2, fillOpacity: 0.14 }).addTo(leafletMap);
+
+      const mapEl = document.getElementById('gem15Map');
+      function setDrawMode(on) {
+        drawMode = on;
+        mapEl.classList.toggle('draw-active', on);
+        gem15DrawBtn.classList.toggle('is-info', true);
+        gem15DrawBtn.classList.toggle('is-light', !on);
+        gem15DrawBtn.textContent = on ? 'Dragging Box… (Release to Set)' : 'Draw Box on Map';
+        if (on) leafletMap.dragging.disable();
+        else leafletMap.dragging.enable();
+      }
+
+      gem15DrawBtn.addEventListener('click', () => setDrawMode(!drawMode));
+
+      leafletMap.on('mousedown', (ev) => {
+        if (!drawMode && !ev.originalEvent?.shiftKey) return;
+        drawStart = ev.latlng;
+        if (ev.originalEvent?.shiftKey && !drawMode) leafletMap.dragging.disable();
+      });
+      leafletMap.on('mousemove', (ev) => {
+        if (!drawStart) return;
+        setGem15Bbox(drawStart.lng, drawStart.lat, ev.latlng.lng, ev.latlng.lat, false);
+      });
+      const finishDraw = (ev) => {
+        if (!drawStart) return;
+        const end = ev?.latlng || drawStart;
+        if (Math.abs(end.lng - drawStart.lng) > 0.002 && Math.abs(end.lat - drawStart.lat) > 0.002) {
+          setGem15Bbox(drawStart.lng, drawStart.lat, end.lng, end.lat, false);
+        }
+        drawStart = null;
+        if (drawMode) setDrawMode(false);
+        else leafletMap.dragging.enable();
+      };
+      leafletMap.on('mouseup', finishDraw);
+      window.addEventListener('mouseup', () => {
+        if (drawStart) {
+          drawStart = null;
+          if (drawMode) setDrawMode(false);
+          else leafletMap.dragging.enable();
+        }
+      });
+    }
+    initLeafletMap();
+
+    [gem15West, gem15South, gem15East, gem15North].forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const [w, s, e, n] = getGem15Bbox();
+        if (Number.isFinite(w + s + e + n)) setGem15Bbox(w, s, e, n, true);
+      });
+    });
+
+    document.querySelectorAll('#gem15Presets button[data-bbox]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [w, s, e, n] = btn.dataset.bbox.split(',').map(Number);
+        setGem15Bbox(w, s, e, n, true);
+      });
+    });
+
+    gem15Exag.addEventListener('input', () => {
+      gem15ExagVal.textContent = `${parseFloat(gem15Exag.value).toFixed(2)}×`;
+    });
+
+    // GEM-15 WebWorker Execution
+    function stopGem15Worker() {
+      if (gem15Worker) {
+        gem15Worker.terminate();
+        gem15Worker = null;
+      }
+      gem15GenerateBtn.disabled = false;
+      gem15CancelBtn.style.display = 'none';
+    }
+
+    gem15CancelBtn.addEventListener('click', () => {
+      gem15Worker?.postMessage({ type: 'cancel' });
+      stopGem15Worker();
+      hideProgress();
+      setStatus('GEM-15 WebWorker job cancelled.');
+    });
+
+    gem15GenerateBtn.addEventListener('click', () => {
+      const bbox = getGem15Bbox();
+      if (bbox.some((v) => !Number.isFinite(v)) || bbox[2] <= bbox[0] || bbox[3] <= bbox[1]) {
+        setStatus('Invalid bounding box coordinates.', true);
+        return;
+      }
+      stopGem15Worker();
+      gem15GenerateBtn.disabled = true;
+      gem15CancelBtn.style.display = 'inline-block';
+      viewer.style.display = 'none';
+      downloadBtn.style.display = 'none';
+      fullscreenBtn.style.display = 'none';
+      lastPreviewBlob = null;
+      setProgress(2, 'Booting GEM-15 WebWorker…');
+      setStatus('Streaming Google GEM-15 elevation tiles from GCS…');
+
+      const worker = new Worker('./gem15-glb-worker.js', { type: 'module' });
+      gem15Worker = worker;
+
+      worker.onmessage = (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === 'progress') {
+          setProgress(msg.pct, msg.text);
+        } else if (msg.type === 'result') {
+          const blob = new Blob([msg.glbBuffer], { type: 'model/gltf-binary' });
+          const st = msg.stats;
+          const fn = `gem15_${st.layer}_${st.gridW}x${st.gridH}.glb`;
+          showGlbInViewer(blob, fn);
+
+          if (msg.previewBuffer) {
+            lastPreviewBlob = new Blob([msg.previewBuffer], { type: 'image/jpeg' });
+            if (showTextureCheck.checked) renderDebugPreview(URL.createObjectURL(lastPreviewBlob));
+          } else if (showTextureCheck.checked) {
+            renderDebugPreview(null, 'Satellite overlay disabled (using hypsometric/matte shading).');
+          }
+
+          const overlayText = gem15Overlay.options[gem15Overlay.selectedIndex].text;
+          const satInfo = st.satTiles ? ` | Imagery: ${overlayText} (${st.satTiles} tiles @ z${st.satZoom})` : ` | Overlay: ${overlayText}`;
+          const voidInfo = st.rawNanPct > 0 ? ` | Voids: ${st.rawNanPct}% (filled ${st.filledPct}%)` : '';
+          setStatus(
+            `GLB ready (${(blob.size / 1048576).toFixed(2)} MB, ${st.elapsedMs} ms) — ` +
+            `${st.layerLabel} | ${st.gridW}×${st.gridH} (${st.widthM}m × ${st.heightM}m, EPSG:${st.epsg}) | ` +
+            `Range: ${st.minElev} to ${st.maxElev} m | Tiles: ${st.tilesLoaded.join(', ')}${satInfo}${voidInfo}`
+          );
+          setProgress(100, 'Complete!');
+          setTimeout(hideProgress, 1800);
+          stopGem15Worker();
+        } else if (msg.type === 'error') {
+          hideProgress();
+          setStatus(`GEM-15 Worker error: ${msg.message}`, true);
+          stopGem15Worker();
+        }
+      };
+
+      worker.onerror = (err) => {
+        hideProgress();
+        setStatus(`Worker failed to load: ${err.message || 'Check network/imports'}`, true);
+        stopGem15Worker();
+      };
+
+      worker.postMessage({
+        type: 'run',
+        config: {
+          bbox,
+          layer: gem15Layer.value,
+          overlayMode: gem15Overlay.value,
+          gridSize: gem15GridSize.value,
+          vertExag: parseFloat(gem15Exag.value) || 1.0,
+          fillVoids: gem15FillVoids.checked,
+          zeroBase: gem15ZeroBase.checked,
+          removeNoData: gem15RemoveNoData.checked,
+        },
+      });
+    });
+
+    // --- Existing Local GeoTIFF (Loam / GDAL-WASM) Helpers & Handlers ---
+    function latToMercY(lat) {
+      const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat));
+      const rad = (clamped * Math.PI) / 180;
+      return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+    }
+
+    function latlngToTile(lat, lon, zoom) {
+      const n = Math.pow(2, zoom);
+      const x = Math.floor(((lon + 180) / 360) * n);
+      const y = Math.floor(latToMercY(lat) * n);
+      return { x, y, z: zoom };
+    }
+
+    function validateCoordinates(west, south, east, north) {
+      const isGeographic = Math.abs(west) <= 180 && Math.abs(east) <= 180 && Math.abs(south) <= 90 && Math.abs(north) <= 90;
+      if (isGeographic) {
+        west = Math.max(-180, Math.min(180, west));
+        east = Math.max(-180, Math.min(180, east));
+        south = Math.max(-90, Math.min(90, south));
+        north = Math.max(-90, Math.min(90, north));
+      }
+      if (west > east) [west, east] = [east, west];
+      if (south > north) [south, north] = [north, south];
+      return { west, south, east, north };
+    }
+
+    function calculateOptimalZoom(bounds, targetResolution = 2048) {
+      let lonSpan = bounds.east - bounds.west;
+      if (lonSpan < 0) lonSpan += 360;
+      if (lonSpan === 0) return 12;
+      const val = (targetResolution * 360) / (256 * lonSpan);
+      return Math.max(0, Math.min(20, Math.round(Math.log2(val))));
+    }
+
+    async function getDEMBounds(dataset) {
+      if (!dataset) throw new Error('Dataset is null');
+      const gt = await dataset.transform();
+      const w = await dataset.width();
+      const h = await dataset.height();
+
+      const rawBounds = {
+        west: gt[0],
+        north: gt[3],
+        east: gt[0] + gt[1] * w,
+        south: gt[3] + gt[5] * h,
+      };
+      let geoBounds = { ...rawBounds };
+      let isProjected = false;
+
+      if (Math.abs(rawBounds.west) > 180 || Math.abs(rawBounds.east) > 180) {
+        isProjected = true;
+        try {
+          let info = '';
+          if (typeof window.loam.gdalinfo === 'function') info = await window.loam.gdalinfo(dataset);
+          else if (window.loam.libs?.gdalinfo) info = await window.loam.libs.gdalinfo(dataset);
+          else info = 'UTM zone 43N';
+
+          const utmMatch = info.match(/UTM zone (\d+)([NS])/);
+          if (utmMatch) {
+            const zone = utmMatch[1];
+            const southHemi = utmMatch[2] === 'S';
+            const srcProj = `+proj=utm +zone=${zone} ${southHemi ? '+south ' : ''}+datum=WGS84 +units=m +no_defs`;
+            const dstProj = '+proj=longlat +datum=WGS84 +no_defs';
+            if (isFinite(rawBounds.west) && isFinite(rawBounds.north) && isFinite(rawBounds.east) && isFinite(rawBounds.south)) {
+              const nw = proj4(srcProj, dstProj, [rawBounds.west, rawBounds.north]);
+              const se = proj4(srcProj, dstProj, [rawBounds.east, rawBounds.south]);
+              geoBounds = { west: nw[0], north: nw[1], east: se[0], south: se[1] };
+            }
+          }
+        } catch (e) {
+          console.warn('Reprojection via Proj4js failed.', e);
+        }
+      }
+
+      return {
+        geo: validateCoordinates(geoBounds.west, geoBounds.south, geoBounds.east, geoBounds.north),
+        raw: rawBounds,
+        isProjected,
+      };
+    }
+
+    async function downloadAndStitchTiles(bounds, zoom = null) {
+      const { west, south, east, north } = bounds;
+      if (zoom === null) zoom = calculateOptimalZoom(bounds);
+      const nwTile = latlngToTile(north, west, zoom);
+      const seTile = latlngToTile(south, east, zoom);
+      const minX = Math.min(nwTile.x, seTile.x);
+      const maxX = Math.max(nwTile.x, seTile.x);
+      const minY = Math.min(nwTile.y, seTile.y);
+      const maxY = Math.max(nwTile.y, seTile.y);
+      const tileCount = (maxX - minX + 1) * (maxY - minY + 1);
+      if (tileCount > 1000 && !confirm(`This will download ${tileCount} tiles. Continue?`)) {
+        throw new Error('Download cancelled by user.');
+      }
+
+      const tileSize = 256;
+      const canvasWidth = (maxX - minX + 1) * tileSize;
+      const canvasHeight = (maxY - minY + 1) * tileSize;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+      const ctx = canvas.getContext('2d');
+      const provider = localSatProvider?.value || 'google';
+
+      let downloaded = 0;
+      setProgress(0, `Downloading ${tileCount} tiles...`);
+      const promises = [];
+      for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+          promises.push(new Promise((resolve) => {
+            const url = provider === 'esri'
+              ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${y}/${x}`
+              : provider === 'eox-s2'
+              ? `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/${zoom}/${y}/${x}.jpg`
+              : `https://mt1.google.com/vt/lyrs=s&x=${x}&y=${y}&z=${zoom}`;
+            const img = new Image();
+            img.crossOrigin = 'Anonymous';
+            img.onload = () => {
+              ctx.drawImage(img, (x - minX) * tileSize, (y - minY) * tileSize);
+              downloaded++;
+              const pct = Math.floor((downloaded / tileCount) * 100);
+              setProgress(pct, `Downloading Satellite Tiles: ${downloaded} / ${tileCount} (${pct}%)`);
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = url;
+          }));
+        }
+      }
+      await Promise.all(promises);
+
+      // Exact Web Mercator (EPSG:3857) Y crop
+      const n = Math.pow(2, zoom);
+      const worldPx = n * tileSize;
+      const cropX = ((west + 180) / 360) * worldPx - minX * tileSize;
+      const cropY = latToMercY(north) * worldPx - minY * tileSize;
+      const cropW = Math.max(1, ((east - west) / 360) * worldPx);
+      const cropH = Math.max(1, (latToMercY(south) - latToMercY(north)) * worldPx);
+
+      const finalCanvas = document.createElement('canvas');
+      finalCanvas.width = Math.round(cropW);
+      finalCanvas.height = Math.round(cropH);
+      const finalCtx = finalCanvas.getContext('2d');
+      finalCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, finalCanvas.width, finalCanvas.height);
+      finalCtx.getImageData(0, 0, 1, 1);
+      lastLocalCanvas = finalCanvas;
+      if (showTextureCheck.checked) renderDebugPreview(finalCanvas);
+      return finalCanvas;
+    }
+
+    async function initLoam() {
+      await window.loam.initialize('https://unpkg.com/loam@1.2.0/lib/', 'https://unpkg.com/gdal-js@2.2.0/');
+    }
+
+    demInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
       if (!file) return;
+      document.getElementById('demFileName').textContent = file.name;
       try {
-        await init();
+        await initLoam();
         demDataset = await window.loam.open(file);
         demFile = file;
         const w = await demDataset.width();
@@ -556,97 +879,54 @@ Universal DEM-to-3D Pipeline
         const nd = await demDataset.bandNoDataValue(1);
         const min = await demDataset.bandMinimum(1);
         const max = await demDataset.bandMaximum(1);
-        demMeta = {
-          width: w,
-          height: h,
-          noDataValue: nd,
-          minValue: min,
-          maxValue: max
-        };
-        status.style.display = 'block';
-        status.textContent = `Loaded: ${w}×${h} px, Range: ${min.toFixed(0)} - ${max.toFixed(0)} m`;
+        demMeta = { width: w, height: h, noDataValue: nd, minValue: min, maxValue: max };
+        setStatus(`Loaded: ${w}×${h} px, Range: ${min.toFixed(0)} - ${max.toFixed(0)} m`);
         convertBtn.disabled = false;
       } catch (err) {
-        status.style.display = 'block';
-        status.textContent = 'Error loading DEM: ' + err.message;
-      }
-    }
-
-    demInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        document.getElementById('demFileName').textContent = file.name;
-        await processFile(file);
+        setStatus('Error loading DEM: ' + err.message, true);
       }
     });
 
     textureInput.addEventListener('change', async (e) => {
       const file = e.target.files[0];
-      if (file) {
-        document.getElementById('textureFileName').textContent = file.name;
-        // Automatically disable satellite download if a local texture is provided
-        downloadSatellite.checked = false;
-        try {
-          textureDataset = await window.loam.open(file);
-          console.log('Texture loaded');
-        } catch (err) {
-          console.error('Texture load error:', err);
-        }
+      if (!file) return;
+      document.getElementById('textureFileName').textContent = file.name;
+      downloadSatellite.checked = false;
+      try {
+        await initLoam();
+        textureDataset = await window.loam.open(file);
+      } catch (err) {
+        console.error('Texture load error:', err);
       }
     });
-    
-    const useNativeRes = document.getElementById('useNativeRes');
-    const useTiling = document.getElementById('useTiling');
 
     convertBtn.addEventListener('click', async () => {
       if (!demDataset) return;
       try {
-        const inputWidth = parseInt(widthInput.value);
+        const inputWidth = parseInt(widthInput.value, 10);
         const inputHeight = Math.floor(inputWidth * (demMeta.height / demMeta.width));
-        
         let tiles = [];
         if (useTiling.checked) {
-            const tileSize = inputWidth;
-            const cols = Math.ceil(demMeta.width / tileSize);
-            const rows = Math.ceil(demMeta.height / tileSize);
-            
-            if (!confirm(`Tiled Export: This will generate ${cols * rows} tiles (${cols}x${rows}). Continue?`)) return;
-
-            const gt = await demDataset.transform();
-            const x0 = gt[0];
-            const y0 = gt[3];
-            const xRes = gt[1];
-            const yRes = gt[5];
-
-            for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                    const tileW = Math.min(tileSize, demMeta.width - c * tileSize);
-                    const tileH = Math.min(tileSize, demMeta.height - r * tileSize);
-                    
-                    const win_x_min = x0 + (c * tileSize) * xRes;
-                    const win_y_max = y0 + (r * tileSize) * yRes;
-                    const win_x_max = win_x_min + tileW * xRes;
-                    const win_y_min = win_y_max + tileH * yRes;
-
-                    tiles.push({ 
-                        c, r, tileW, tileH, 
-                        win: [win_x_min, win_y_max, win_x_max, win_y_min]
-                    });
-                }
+          const tileSize = inputWidth;
+          const cols = Math.ceil(demMeta.width / tileSize);
+          const rows = Math.ceil(demMeta.height / tileSize);
+          if (!confirm(`Tiled Export: This will generate ${cols * rows} tiles (${cols}x${rows}). Continue?`)) return;
+          const gt = await demDataset.transform();
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const tileW = Math.min(tileSize, demMeta.width - c * tileSize);
+              const tileH = Math.min(tileSize, demMeta.height - r * tileSize);
+              const wx0 = gt[0] + c * tileSize * gt[1];
+              const wy1 = gt[3] + r * tileSize * gt[5];
+              tiles.push({ c, r, tileW, tileH, win: [wx0, wy1, wx0 + tileW * gt[1], wy1 + tileH * gt[5]] });
             }
+          }
         } else {
-            let targetWidth = inputWidth;
-            let targetHeight = inputHeight;
-            if (useNativeRes.checked) {
-                targetWidth = demMeta.width;
-                targetHeight = demMeta.height;
-            }
-            const boundsInfo = await getDEMBounds(demDataset);
-            const b = boundsInfo.raw;
-            tiles.push({ 
-                c:0, r:0, tileW: targetWidth, tileH: targetHeight,
-                win: [b.west, b.north, b.east, b.south] 
-            });
+          const targetWidth = useNativeRes.checked ? demMeta.width : inputWidth;
+          const targetHeight = useNativeRes.checked ? demMeta.height : inputHeight;
+          const boundsInfo = await getDEMBounds(demDataset);
+          const b = boundsInfo.raw;
+          tiles.push({ c: 0, r: 0, tileW: targetWidth, tileH: targetHeight, win: [b.west, b.north, b.east, b.south] });
         }
 
         convertBtn.disabled = true;
@@ -655,183 +935,146 @@ Universal DEM-to-3D Pipeline
         fullscreenBtn.style.display = 'none';
 
         for (let i = 0; i < tiles.length; i++) {
-            const tile = tiles[i];
-            const pctBase = Math.floor((i / tiles.length) * 100);
-            setProgress(pctBase, `Processing Tile ${i+1}/${tiles.length} (${tile.c},${tile.r})...`);
-            
-            const resampledDEM = await demDataset.convert([
-                '-projwin', String(tile.win[0]), String(tile.win[1]), String(tile.win[2]), String(tile.win[3]),
-                '-outsize', String(tile.tileW), String(tile.tileH), 
-                '-r', 'bilinear', '-of', 'GTiff'
+          const tile = tiles[i];
+          setProgress(Math.floor((i / tiles.length) * 100), `Processing Tile ${i + 1}/${tiles.length} (${tile.c},${tile.r})...`);
+          const resampledDEM = await demDataset.convert([
+            '-projwin', String(tile.win[0]), String(tile.win[1]), String(tile.win[2]), String(tile.win[3]),
+            '-outsize', String(tile.tileW), String(tile.tileH),
+            '-r', 'bilinear', '-of', 'GTiff',
+          ]);
+          const w = await resampledDEM.width();
+          const h = await resampledDEM.height();
+          const nd = await resampledDEM.bandNoDataValue(1);
+          const rawDem = await resampledDEM.convert(['-of', 'EHdr', '-ot', 'Float32']);
+          const demBytes = await rawDem.bytes();
+          const elevData = new Float32Array(demBytes.buffer);
+
+          let satelliteCanvas = null;
+          if (downloadSatellite.checked) {
+            const tileBounds = await getDEMBounds(resampledDEM);
+            satelliteCanvas = await downloadAndStitchTiles(tileBounds.geo, calculateOptimalZoom(tileBounds.geo, w));
+          } else if (textureDataset) {
+            const resTex = await textureDataset.convert([
+              '-projwin', String(tile.win[0]), String(tile.win[1]), String(tile.win[2]), String(tile.win[3]),
+              '-outsize', String(w), String(h),
+              '-r', 'bilinear', '-of', 'PNG',
             ]);
+            const texBytes = await resTex.bytes();
+            await resTex.close();
+            satelliteCanvas = await bytesToCanvas(texBytes);
+            lastLocalCanvas = satelliteCanvas;
+          }
 
-            const w = await resampledDEM.width();
-            const h = await resampledDEM.height();
-            const nd = await resampledDEM.bandNoDataValue(1);
+          const gtTile = await resampledDEM.transform();
+          const result = await generateLocalGLB(elevData, w, h, nd, satelliteCanvas, demMeta.noDataValue, Math.abs(gtTile[1]), Math.abs(gtTile[5]));
+          const outBlob = new Blob([result], { type: 'model/gltf-binary' });
 
-            const rawDem = await resampledDEM.convert(['-of', 'EHdr', '-ot', 'Float32']);
-            const demBytes = await rawDem.bytes();
-            const elevData = new Float32Array(demBytes.buffer);
-            let satelliteCanvas = null;
-
-            if (downloadSatellite.checked) {
-                // ... same satellite logic using cropped boundsInfo
-                const tileBounds = await getDEMBounds(resampledDEM);
-                satelliteCanvas = await downloadAndStitchTiles(tileBounds.geo, calculateOptimalZoom(tileBounds.geo, w));
-            }
-
-            if (!satelliteCanvas && textureDataset) {
-                // Efficiently crop ORI to match this DEM tile
-                const resTex = await textureDataset.convert([
-                    '-projwin', String(tile.win[0]), String(tile.win[1]), String(tile.win[2]), String(tile.win[3]),
-                    '-outsize', String(w), String(h), 
-                    '-r', 'bilinear', '-of', 'PNG'
-                ]);
-                const texBytes = await resTex.bytes();
-                await resTex.close();
-                satelliteCanvas = await bytesToCanvas(texBytes);
-            }
-
-            const gt_tile = await resampledDEM.transform();
-            const pxX = Math.abs(gt_tile[1]);
-            const pxY = Math.abs(gt_tile[5]);
-
-            const result = await generateGLB(elevData, w, h, nd, satelliteCanvas, null, demMeta.noDataValue, pxX, pxY);
-            
-            // In Tiling mode, we auto-download each part
-            if (useTiling.checked) {
-                const blob = new Blob([result], { type: 'model/gltf-binary' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${demFile.name.split('.')[0]}_Part_${tile.c}_${tile.r}.glb`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-            } else {
-                glbBlob = new Blob([result], { type: 'model/gltf-binary' });
-                const url = URL.createObjectURL(glbBlob);
-                viewer.src = url;
-                viewer.style.display = 'block';
-                downloadBtn.style.display = 'inline-block';
-                fullscreenBtn.style.display = 'inline-block';
-            }
-
-            // Cleanup local tile resources
-            await resampledDEM.close();
-            await rawDem.close();
+          if (useTiling.checked) {
+            const url = URL.createObjectURL(outBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${demFile.name.split('.')[0]}_Part_${tile.c}_${tile.r}.glb`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } else {
+            showGlbInViewer(outBlob, demFile.name.replace(/\.(tif|tiff)$/i, '.glb'));
+          }
+          await resampledDEM.close();
+          await rawDem.close();
         }
-
         setProgress(100, 'Complete!');
         setTimeout(hideProgress, 2000);
         convertBtn.disabled = false;
-
       } catch (err) {
         hideProgress();
-        status.style.display = 'block';
-        status.textContent = 'Error: ' + err.message;
+        setStatus('Error: ' + err.message, true);
         convertBtn.disabled = false;
       }
     });
 
-    // Helper to keep code clean
-    async function bytesToCanvas(bytes) {
-        return new Promise((resolve, reject) => {
-            const blob = new Blob([bytes], { type: 'image/png' });
-            const url = URL.createObjectURL(blob);
-            const img = new Image();
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              canvas.width = img.width;
-              canvas.height = img.height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0);
-              URL.revokeObjectURL(url);
-              resolve(canvas);
-            };
-            img.onerror = reject;
-            img.src = url;
-        });
-    }
-
-    async function generateGLB(elevData, w, h, nd, satelliteCanvas, texData, metaNoData, pxX = 1, pxY = 1) {
-      // Return the result buffer directly for tiled mode
+    function bytesToCanvas(bytes) {
       return new Promise((resolve, reject) => {
-          setProgress(60, 'Building mesh...');
-          const geom = new THREE.PlaneGeometry(w * pxX, h * pxY, w - 1, h - 1);
-          const verts = geom.attributes.position.array;
-          let valid = 0, removed = 0;
-          const nodataSet = new Set();
-
-          let minElev = Infinity;
-          if (normalizeElevation.checked) {
-            for (let i = 0; i < elevData.length; i++) {
-              const elev = elevData[i];
-              if (elev !== nd && elev !== metaNoData && elev > -1000) {
-                if (elev < minElev) minElev = elev;
-              }
-            }
-            if (minElev === Infinity) minElev = 0;
-          } else {
-            minElev = 0;
-          }
-
-          for (let i = 0; i < Math.min(elevData.length, verts.length / 3); i++) {
-            const elev = elevData[i];
-            if (elev === nd || elev === metaNoData || elev <= -1000) { 
-              nodataSet.add(i);
-              verts[i * 3 + 2] = 0;
-              removed++;
-            } else {
-              verts[i * 3 + 2] = (elev - minElev); 
-              valid++;
-            }
-          }
-          geom.attributes.position.needsUpdate = true;
-          if (nodataSet.size > 0 && removeNoData.checked) {
-            const idx = geom.index.array;
-            const newIdx = [];
-            for (let i = 0; i < idx.length; i += 3) {
-              if (!nodataSet.has(idx[i]) && !nodataSet.has(idx[i + 1]) && !nodataSet.has(idx[i + 2])) {
-                newIdx.push(idx[i], idx[i + 1], idx[i + 2]);
-              }
-            }
-            geom.setIndex(new THREE.BufferAttribute(new Uint32Array(newIdx), 1));
-          }
-          geom.computeVertexNormals();
-
-          let mat;
-          if (satelliteCanvas) {
-            const tex = new THREE.CanvasTexture(satelliteCanvas);
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.y = -1;
-            tex.offset.y = 1;
-            tex.flipY = false;
-            mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-          } else {
-            mat = new THREE.MeshStandardMaterial({ color: 0x8B7355, side: THREE.DoubleSide });
-          }
-          const mesh = new THREE.Mesh(geom, mat);
-          mesh.rotation.x = -Math.PI / 2;
-
-          const exporter = new GLTFExporter();
-          exporter.parse(mesh, (result) => {
-            // Clean up THREE resources to free RAM!
-            geom.dispose();
-            mat.dispose();
-            if (mat.map) mat.map.dispose();
-            resolve(result);
-          }, reject, { binary: true });
+        const blob = new Blob([bytes], { type: 'image/png' });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          resolve(canvas);
+        };
+        img.onerror = reject;
+        img.src = url;
       });
     }
-    
+
+    function generateLocalGLB(elevData, w, h, nd, satelliteCanvas, metaNoData, pxX = 1, pxY = 1) {
+      return new Promise((resolve, reject) => {
+        setProgress(60, 'Building mesh...');
+        const geom = new THREE.PlaneGeometry(w * pxX, h * pxY, w - 1, h - 1);
+        const verts = geom.attributes.position.array;
+        const nodataSet = new Set();
+        let minElev = Infinity;
+        if (normalizeElevation.checked) {
+          for (let i = 0; i < elevData.length; i++) {
+            const e = elevData[i];
+            if (e !== nd && e !== metaNoData && e > -1000 && e < minElev) minElev = e;
+          }
+          if (minElev === Infinity) minElev = 0;
+        } else {
+          minElev = 0;
+        }
+        for (let i = 0; i < Math.min(elevData.length, verts.length / 3); i++) {
+          const e = elevData[i];
+          if (e === nd || e === metaNoData || e <= -1000) {
+            nodataSet.add(i);
+            verts[i * 3 + 2] = 0;
+          } else {
+            verts[i * 3 + 2] = e - minElev;
+          }
+        }
+        geom.attributes.position.needsUpdate = true;
+        if (nodataSet.size > 0 && removeNoData.checked) {
+          const idx = geom.index.array;
+          const newIdx = [];
+          for (let i = 0; i < idx.length; i += 3) {
+            if (!nodataSet.has(idx[i]) && !nodataSet.has(idx[i + 1]) && !nodataSet.has(idx[i + 2])) {
+              newIdx.push(idx[i], idx[i + 1], idx[i + 2]);
+            }
+          }
+          geom.setIndex(new THREE.BufferAttribute(new Uint32Array(newIdx), 1));
+        }
+        geom.computeVertexNormals();
+
+        let mat;
+        if (satelliteCanvas) {
+          const tex = new THREE.CanvasTexture(satelliteCanvas);
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.y = -1;
+          tex.offset.y = 1;
+          tex.flipY = false;
+          mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+        } else {
+          mat = new THREE.MeshStandardMaterial({ color: 0x8b7355, side: THREE.DoubleSide });
+        }
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.rotation.x = -Math.PI / 2;
+
+        new GLTFExporter().parse(mesh, (result) => {
+          geom.dispose();
+          mat.dispose();
+          if (mat.map) mat.map.dispose();
+          resolve(result);
+        }, reject, { binary: true });
+      });
+    }
+
     fullscreenBtn.addEventListener('click', () => {
-      if (viewer.requestFullscreen) {
-        viewer.requestFullscreen();
-      } else if (viewer.webkitRequestFullscreen) {
-        viewer.webkitRequestFullscreen();
-      } else if (viewer.msRequestFullscreen) {
-        viewer.msRequestFullscreen();
-      }
+      if (viewer.requestFullscreen) viewer.requestFullscreen();
+      else if (viewer.webkitRequestFullscreen) viewer.webkitRequestFullscreen();
+      else if (viewer.msRequestFullscreen) viewer.msRequestFullscreen();
     });
 
     downloadBtn.addEventListener('click', () => {
@@ -839,10 +1082,11 @@ Universal DEM-to-3D Pipeline
       const url = URL.createObjectURL(glbBlob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = demFile.name.replace(/\.(tif|tiff)$/i, '.glb');
+      a.download = lastDownloadName;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   </script>
 </body>
+
 </html>
