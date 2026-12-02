@@ -16,6 +16,7 @@
       background: #f5f7fa;
     }
     model-viewer {
+      position: relative;
       width: 100%;
       height: 520px;
       background: #eef2f6;
@@ -286,31 +287,30 @@
       </div>
 
       <!-- SHARED OUTPUT BAR, PROGRESS, STATUS, MODEL-VIEWER -->
-      <div class="field is-grouped mt-2">
-        <div class="control">
-          <button class="button is-link" id="downloadBtn" style="display:none;">Download GLB</button>
+      <div id="outputToolbar" class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mt-3 mb-2 p-2" style="gap: 10px; background: #f8fafc; border: 1px solid #dbe2ea; border-radius: 6px;">
+        <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 8px;">
+          <button type="button" class="button is-link is-small" id="downloadBtn" disabled title="Generate a 3D terrain first to download the .glb file">&#x2B07; Download GLB</button>
+          <button type="button" class="button is-info is-light is-small" id="fullscreenBtn" disabled title="Open 3D preview in fullscreen">Full Screen</button>
+          <span id="glbFileBadge" class="tag is-light has-text-grey">No GLB generated yet &mdash; click &ldquo;Stream GEM-15 &amp; Generate GLB&rdquo;</span>
         </div>
-        <div class="control">
-          <button class="button is-info" id="fullscreenBtn" style="display:none;">Full Screen</button>
-        </div>
+        <label class="checkbox is-size-7">
+          <input type="checkbox" id="showTextureCheck">
+          Show Debug Texture Preview
+        </label>
       </div>
 
-      <div id="progress" style="display:none;" class="mb-4">
+      <div id="progress" style="display:none;" class="mb-3">
         <progress class="progress is-info" id="progressBar" value="0" max="100">0%</progress>
         <p class="has-text-centered is-size-7" id="progressText"></p>
       </div>
 
       <div class="notification is-light" id="status" style="display:none;"></div>
 
-      <model-viewer id="viewer" camera-controls auto-rotate min-field-of-view="0.1deg" min-camera-orbit="auto auto 0m" interpolation-decay="200" shadow-intensity="0.6"></model-viewer>
+      <model-viewer id="viewer" camera-controls auto-rotate min-field-of-view="0.1deg" min-camera-orbit="auto auto 0m" interpolation-decay="200" shadow-intensity="0.6">
+        <button type="button" id="viewerDownloadBtn" class="button is-success is-small" style="position:absolute; top:12px; right:12px; z-index:5; display:none; box-shadow:0 2px 8px rgba(15,23,42,0.22);">&#x2B07; Download GLB</button>
+      </model-viewer>
 
-      <div class="field mt-4">
-        <label class="checkbox">
-          <input type="checkbox" id="showTextureCheck">
-          Show Debug Texture Preview
-        </label>
-      </div>
-      <div id="texturePreview" class="box" style="overflow: auto; max-height: 500px; padding: 0; display: none;"></div>
+      <div id="texturePreview" class="box mt-3" style="overflow: auto; max-height: 500px; padding: 0; display: none;"></div>
     </div>
 
     <div class="box content">
@@ -384,7 +384,9 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
     const statusEl = document.getElementById('status');
     const viewer = document.getElementById('viewer');
     const downloadBtn = document.getElementById('downloadBtn');
+    const viewerDownloadBtn = document.getElementById('viewerDownloadBtn');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const glbFileBadge = document.getElementById('glbFileBadge');
     const showTextureCheck = document.getElementById('showTextureCheck');
     const texturePreview = document.getElementById('texturePreview');
 
@@ -443,6 +445,42 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       statusEl.textContent = text;
     }
 
+    function syncDownloadUi(busy = false) {
+      if (busy) {
+        downloadBtn.disabled = true;
+        downloadBtn.className = 'button is-link is-small';
+        downloadBtn.textContent = '⬇ Generating GLB…';
+        fullscreenBtn.disabled = true;
+        viewerDownloadBtn.style.display = 'none';
+        glbFileBadge.className = 'tag is-info is-light';
+        glbFileBadge.textContent = 'Building binary glTF 2.0 (.glb)…';
+        viewer.style.opacity = '0.45';
+      } else if (glbBlob) {
+        const mb = (glbBlob.size / 1048576).toFixed(2);
+        downloadBtn.disabled = false;
+        downloadBtn.className = 'button is-success is-small';
+        downloadBtn.textContent = `⬇ Download GLB (${mb} MB)`;
+        downloadBtn.title = `Download ${lastDownloadName}`;
+        fullscreenBtn.disabled = false;
+        viewerDownloadBtn.style.display = 'inline-flex';
+        viewerDownloadBtn.textContent = `⬇ Download GLB (${mb} MB)`;
+        viewerDownloadBtn.title = `Download ${lastDownloadName}`;
+        glbFileBadge.className = 'tag is-success is-light';
+        glbFileBadge.textContent = `${lastDownloadName} · ${mb} MB`;
+        viewer.style.opacity = '1';
+      } else {
+        downloadBtn.disabled = true;
+        downloadBtn.className = 'button is-link is-small';
+        downloadBtn.textContent = '⬇ Download GLB';
+        downloadBtn.title = 'Generate a 3D terrain first to download the .glb file';
+        fullscreenBtn.disabled = true;
+        viewerDownloadBtn.style.display = 'none';
+        glbFileBadge.className = 'tag is-light has-text-grey';
+        glbFileBadge.textContent = 'No GLB generated yet — click "Stream GEM-15 & Generate GLB"';
+        viewer.style.opacity = '1';
+      }
+    }
+
     function showGlbInViewer(blob, filename) {
       if (activeViewerUrl) URL.revokeObjectURL(activeViewerUrl);
       glbBlob = blob;
@@ -450,8 +488,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       activeViewerUrl = URL.createObjectURL(blob);
       viewer.setAttribute('src', activeViewerUrl);
       viewer.style.display = 'block';
-      downloadBtn.style.display = 'inline-block';
-      fullscreenBtn.style.display = 'inline-block';
+      syncDownloadUi(false);
     }
 
     function renderDebugPreview(srcCanvasOrBlobUrl, note) {
@@ -627,6 +664,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       }
       gem15GenerateBtn.disabled = false;
       gem15CancelBtn.style.display = 'none';
+      syncDownloadUi(false);
     }
 
     gem15CancelBtn.addEventListener('click', () => {
@@ -645,9 +683,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       stopGem15Worker();
       gem15GenerateBtn.disabled = true;
       gem15CancelBtn.style.display = 'inline-block';
-      viewer.style.display = 'none';
-      downloadBtn.style.display = 'none';
-      fullscreenBtn.style.display = 'none';
+      syncDownloadUi(true);
       lastPreviewBlob = null;
       setProgress(2, 'Booting GEM-15 WebWorker…');
       setStatus('Streaming Google GEM-15 elevation tiles from GCS…');
@@ -930,9 +966,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         }
 
         convertBtn.disabled = true;
-        viewer.style.display = 'none';
-        downloadBtn.style.display = 'none';
-        fullscreenBtn.style.display = 'none';
+        syncDownloadUi(true);
 
         for (let i = 0; i < tiles.length; i++) {
           const tile = tiles[i];
@@ -985,10 +1019,12 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         setProgress(100, 'Complete!');
         setTimeout(hideProgress, 2000);
         convertBtn.disabled = false;
+        syncDownloadUi(false);
       } catch (err) {
         hideProgress();
         setStatus('Error: ' + err.message, true);
         convertBtn.disabled = false;
+        syncDownloadUi(false);
       }
     });
 
@@ -1077,15 +1113,19 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       else if (viewer.msRequestFullscreen) viewer.msRequestFullscreen();
     });
 
-    downloadBtn.addEventListener('click', () => {
-      if (!glbBlob) return;
-      const url = URL.createObjectURL(glbBlob);
+    function triggerGlbDownload() {
+      if (!glbBlob || !activeViewerUrl) return;
       const a = document.createElement('a');
-      a.href = url;
-      a.download = lastDownloadName;
+      a.href = activeViewerUrl;
+      a.download = lastDownloadName || 'gem15_terrain.glb';
+      a.style.display = 'none';
+      document.body.appendChild(a);
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+      document.body.removeChild(a);
+    }
+
+    downloadBtn.addEventListener('click', triggerGlbDownload);
+    viewerDownloadBtn.addEventListener('click', triggerGlbDownload);
   </script>
 </body>
 

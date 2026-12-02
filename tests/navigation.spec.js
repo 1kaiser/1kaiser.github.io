@@ -162,6 +162,8 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
     if (item.path === '/cv/dem-to-glb.html') {
       expect(html).toContain('This dataset is produced by Google.');
       expect(html).toContain('10.31223/X55N75');
+      await expect(page.locator('#downloadBtn')).toBeVisible();
+      await expect(page.locator('#downloadBtn')).toBeDisabled();
       await page.locator('#tabLocal').click();
       await expect(page.locator('#panelLocal')).toBeVisible();
       await expect(page.locator('#convertBtn')).toBeVisible();
@@ -176,6 +178,18 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
       await expect(page.locator('#viewer')).toHaveAttribute('src', /^blob:/);
       await expect(page.locator('#downloadBtn')).toBeVisible();
+      await expect(page.locator('#downloadBtn')).toBeEnabled();
+      await expect(page.locator('#viewerDownloadBtn')).toBeVisible();
+
+      const [glbDownload] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#downloadBtn').click(),
+      ]);
+      expect(glbDownload.suggestedFilename()).toMatch(/^gem15_dtm_256x\d+\.glb$/);
+      const glbPath = await glbDownload.path();
+      const glbBuf = require('fs').readFileSync(glbPath);
+      expect(glbBuf.subarray(0, 4).toString('ascii')).toBe('glTF');
+      expect(glbBuf.length).toBeGreaterThan(10000);
 
       await page.locator('#gem15Layer').selectOption('dsm');
       await page.locator('#gem15Overlay').selectOption('esri');
