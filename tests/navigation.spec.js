@@ -52,7 +52,7 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
   const expectedHrefs = [
     'cv/cv.html',
     'cv/googlephotos.html',
-    'cv/dem-to-glb.html',
+    'cv/MapImagery_3d_GLB.html',
     'cv/WMO_2012.html',
     'cv/layerflow-BERT.html',
     'cv/Neuron_Factors.html',
@@ -139,7 +139,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
   await stubHeavyWeights(page);
 
   const localPages = [
-    { path: '/cv/dem-to-glb.html', refText: 'References' },
+    { path: '/cv/MapImagery_3d_GLB.html', refText: 'References' },
     { path: '/cv/WMO_2012.html', refText: 'WMO' },
     { path: '/cv/layerflow-BERT.html', refText: 'EmbeddingGemma' },
     { path: '/cv/Neuron_Factors.html', refText: 'Alammar' },
@@ -159,7 +159,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
     const html = await page.content();
     expect(html, `reference marker in ${item.path}`).toContain(item.refText);
 
-    if (item.path === '/cv/dem-to-glb.html') {
+    if (item.path === '/cv/MapImagery_3d_GLB.html') {
       expect(html).toContain('This dataset is produced by Google.');
       expect(html).toContain('10.31223/X55N75');
       await expect(page.locator('#downloadBtn')).toBeVisible();
@@ -196,6 +196,10 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await page.locator('#gem15GenerateBtn').click();
       await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
       await expect(page.locator('#status.notification')).toContainText('Esri');
+
+      await page.goto(BASE_URL + '/cv/dem-to-glb.html', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL(/\/cv\/MapImagery_3d_GLB\.html$/, { timeout: 15000 });
+      await expect(page.locator('#gem15GenerateBtn')).toBeVisible();
     }
 
     if (item.path === '/cv/Neuron_Factors.html') {

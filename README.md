@@ -39,10 +39,9 @@ This project leverages several key technologies and AI assistance:
 *   **SoundCloud Playback Rewind**:
     *   Visualizes top tracks from SoundCloud in a bento-style grid.
     *   Includes track artwork, titles, and artists with direct links to SoundCloud.
-*   **DEM to GLB Converter**:
-    *   A tool that converts Digital Elevation Models (TIF/TIFF) into 3D GLB models.
-    *   Supports auto-fetching satellite imagery from Google Maps to texture the mesh.
-    *   Runs entirely in the browser using `loam` (GDAL in WebAssembly).
+*   **Map Imagery 3D GLB (`cv/MapImagery_3d_GLB.html`)**:
+    *   Streams Google GEM-15 (`15 m` bare-earth `DTM`, `DSM`, `CHM`, percentile surfaces) via HTTP Range requests in a WebWorker (`cv/gem15-glb-worker.js`) and packs binary `.glb` 3D terrain meshes with selectable CORS satellite overlays (Esri, Google, EOX Sentinel-2) or hypsometric/matte shading.
+    *   Also supports local GeoTIFF DEM/texture conversion directly in the browser using `loam` (GDAL in WebAssembly), Three.js `GLTFExporter`, and `<model-viewer>`.
 *   **3D Desktop Environment (`desktop/desktop.html`)**:
     *   Unified Three.js `r152` inspection stage (`GLTFLoader` + `DRACOLoader` `1.5.6` + shared `ModelCache` API) loading both the 10 gallery GLBs and 8 Pi3X reconstructions (`?model=<id>`, `?scan=<dir>`, `?tool=sunpath|supershapes`), paired with fixed Spencer (1971) `3D Sun-Path` real-time shadow casting, Gielis (2003) `Supershapes` with `.glb` export, Potree 2.0 octree measurement (`desktop/potree/`), and 30 embedded Andrew Marsh / `jax-js` modules.
 *   **Deploy to Mobile (QR Code)**:
@@ -70,10 +69,12 @@ This project leverages several key technologies and AI assistance:
 │   └── soundcloud-integration.css
 ├── cv/
 │   ├── cv.html
-│   ├── dem-to-glb.html
+│   ├── dem-to-glb.html (redirect -> MapImagery_3d_GLB.html)
+│   ├── gem15-glb-worker.js
 │   ├── googlephotos.html
 │   ├── images.json
 │   ├── layerflow-BERT.html
+│   ├── MapImagery_3d_GLB.html
 │   ├── Neuron_Factors.html
 │   ├── TextGraph.html
 │   ├── WMO_2012.html
@@ -128,7 +129,7 @@ This project leverages several key technologies and AI assistance:
 ![SoundCloud Integration](soundcloud_integration.png)
 ![SoundCloud Interaction](soundcloud_interaction.gif)
 
-### DEM to GLB Converter
+### Map Imagery 3D GLB (`cv/MapImagery_3d_GLB.html`)
 ![DEM to GLB Demo](cv/dem-to-glb-demo.gif)
 
 ## References & Citations
@@ -136,5 +137,5 @@ This project leverages several key technologies and AI assistance:
 - **3D Rendering & Compression:** Google [`<model-viewer>`](https://modelviewer.dev/), [Three.js](https://threejs.org/), [Google Draco 1.5.6](https://github.com/google/draco), [Potree 2.0](https://github.com/potree/potree) (Schütz, 2016), [Pi3X Dataset](https://huggingface.co/datasets/kaiser-1/pi3x), [Piping Server](https://github.com/nwtgck/piping-server).
 - **Browser ML & Explainability:** [Hugging Face Transformers.js](https://huggingface.co/docs/transformers.js), Google Gemma 3 ([arXiv:2503.19786](https://arxiv.org/abs/2503.19786)), EmbeddingGemma, IBM Granite 4.0, Ecco (Alammar, 2021, [ACL Demo](https://aclanthology.org/2021.acl-demo.30/)), NMF (Lee & Seung, 1999, *Nature* 401), UMAP (McInnes et al., 2018, [arXiv:1802.03426](https://arxiv.org/abs/1802.03426)), Scatter-GL.
 - **Graph & Retrieval Research:** Graph Attention Networks (Veličković et al., 2018, [arXiv:1710.10903](https://arxiv.org/abs/1710.10903)), *A Gentle Introduction to Graph Neural Networks* (Sanchez-Lengeling et al., 2021, [doi:10.23915/distill.00033](https://doi.org/10.23915/distill.00033)), LLM Consistency Wordgraph (Reif et al., [`EmilyReif/llm-consistency-vis`](https://github.com/EmilyReif/llm-consistency-vis)), WordNet 3.1 (Miller, 1995; Fellbaum, 1998), MUVERA (Jayaram et al., 2024, [arXiv:2405.19504](https://arxiv.org/abs/2405.19504)).
-- **Geospatial & Hydrology:** WMO & UNESCO (2012) *International Glossary of Hydrology* (WMO-No. 385), [GDAL](https://gdal.org/) / [Azavea Loam](https://github.com/azavea/loam), [Proj4js](https://proj4js.org/).
+- **Geospatial & Hydrology:** WMO & UNESCO (2012) *International Glossary of Hydrology* (WMO-No. 385), Google GEM-15 ("This dataset is produced by Google.", Batchu et al., 2026, [doi:10.31223/X55N75](https://doi.org/10.31223/X55N75)), [geotiff.js](https://geotiffjs.github.io/), [Leaflet](https://leafletjs.com/), [GDAL](https://gdal.org/) / [Azavea Loam](https://github.com/azavea/loam), [Proj4js](https://proj4js.org/).
 - **Solar & Array Computing Tools:** Spencer (1971) solar declination & Equation of Time (*Search* 2(5):172), Dr. Andrew Marsh ([andrewmarsh.com](https://andrewmarsh.com/), [drajmarsh.bitbucket.io](https://drajmarsh.bitbucket.io/)), Eric Zhang ([jax-js](https://jax-js.com/)), Johan Gielis (2003, Superformula, *Am. J. Bot.* 90(3):333–338).

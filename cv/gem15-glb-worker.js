@@ -800,7 +800,7 @@ function packTerrainGlb({
   const gltf = {
     asset: {
       version: '2.0',
-      generator: '1kaiser.github.io/cv/dem-to-glb (GEM-15 WebWorker)',
+      generator: '1kaiser.github.io/cv/MapImagery_3d_GLB (GEM-15 WebWorker)',
       copyright: GEM15_COPYRIGHT,
     },
     scene: 0,

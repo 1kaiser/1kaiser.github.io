@@ -1,6 +1,6 @@
-# DEM to GLB Converter
+# Map Imagery 3D GLB Converter
 
-This page allows you to convert Digital Elevation Model (DEM) files to GLB 3D models.
+See [`MapImagery_3d_GLB.html`](MapImagery_3d_GLB.html) (`dem-to-glb.html` redirects there). Streams Google GEM-15 (`15 m` DTM/DSM/CHM) from GCS or converts local GeoTIFF Digital Elevation Models into 3D `.glb` terrain models.
 
 ## Demos
 
