@@ -170,6 +170,60 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await page.locator('#tabGem15').click();
       await expect(page.locator('#gem15GenerateBtn')).toBeVisible();
 
+      await page.locator('#gem15Map').scrollIntoViewIfNeeded();
+      await expect(page.locator('#gem15RoiInfo')).toBeVisible();
+      await expect(page.locator('#gem15RoiInfo')).toContainText('km²');
+
+      const mapBox = await page.locator('#gem15Map').boundingBox();
+      expect(mapBox && mapBox.width).toBeGreaterThan(200);
+
+      // 1) Manual drag-to-draw rectangle ROI
+      const westInit = await page.locator('#gem15West').inputValue();
+      await page.locator('#gem15DrawBtn').click();
+      await expect(page.locator('#gem15Map')).toHaveClass(/draw-active/);
+      await expect(page.locator('#gem15DrawBanner')).toBeVisible();
+      await page.mouse.move(mapBox.x + mapBox.width * 0.25, mapBox.y + mapBox.height * 0.25);
+      await page.mouse.down();
+      await page.mouse.move(mapBox.x + mapBox.width * 0.65, mapBox.y + mapBox.height * 0.65, { steps: 8 });
+      await expect(page.locator('#gem15DrawReadout')).toBeVisible();
+      await page.mouse.up();
+      await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
+      const westDrag = await page.locator('#gem15West').inputValue();
+      expect(westDrag).not.toBe(westInit);
+      await expect(page.locator('.roi-handle-corner')).toHaveCount(4);
+      await expect(page.locator('.roi-handle-move')).toHaveCount(1);
+
+      // 2) Manual 2-click corner-to-corner rectangle ROI
+      await page.locator('#gem15DrawBtn').click();
+      await page.mouse.click(mapBox.x + mapBox.width * 0.30, mapBox.y + mapBox.height * 0.30);
+      await expect(page.locator('#gem15DrawBanner')).toContainText('Corner 1');
+      await page.mouse.move(mapBox.x + mapBox.width * 0.70, mapBox.y + mapBox.height * 0.70, { steps: 4 });
+      await expect(page.locator('#gem15DrawReadout')).toBeVisible();
+      await page.mouse.click(mapBox.x + mapBox.width * 0.70, mapBox.y + mapBox.height * 0.70);
+      await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
+      const westClick2 = await page.locator('#gem15West').inputValue();
+      expect(westClick2).not.toBe(westDrag);
+
+      // 3) Escape cancels active drawing without mutating bbox
+      await page.locator('#gem15DrawBtn').click();
+      await page.mouse.click(mapBox.x + mapBox.width * 0.22, mapBox.y + mapBox.height * 0.22);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
+      expect(await page.locator('#gem15West').inputValue()).toBe(westClick2);
+
+      // 4) Draggable NE corner handle resizes ROI live
+      const eastBeforeHandle = parseFloat(await page.locator('#gem15East').inputValue());
+      const neHandleBox = await page.locator('.roi-handle-corner[data-corner="ne"]').boundingBox();
+      expect(neHandleBox).toBeTruthy();
+      const neCx = neHandleBox.x + neHandleBox.width / 2;
+      const neCy = neHandleBox.y + neHandleBox.height / 2;
+      await page.mouse.move(neCx, neCy);
+      await page.mouse.down();
+      await page.mouse.move(neCx + 30, neCy - 20, { steps: 6 });
+      await page.mouse.up();
+      const eastAfterHandle = parseFloat(await page.locator('#gem15East').inputValue());
+      expect(eastAfterHandle).toBeGreaterThan(eastBeforeHandle);
+
       await page.locator('#gem15Presets button', { hasText: 'Jodhpur (Mehrangarh)' }).click();
       await page.locator('#gem15GridSize').selectOption('256');
       await page.locator('#gem15Layer').selectOption('dtm');

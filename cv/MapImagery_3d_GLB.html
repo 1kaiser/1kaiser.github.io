@@ -28,15 +28,103 @@
       border-radius: 4px;
       background: #fff;
     }
+    #gem15MapWrap {
+      position: relative;
+    }
     #gem15Map {
       width: 100%;
-      height: 270px;
+      height: 340px;
       border-radius: 6px;
       border: 1px solid #dbdbdb;
       z-index: 1;
+      transition: height 0.15s ease;
     }
-    #gem15Map.draw-active {
-      cursor: crosshair;
+    #gem15Map.map-expanded {
+      height: 520px;
+    }
+    #gem15Map.draw-active,
+    #gem15Map.draw-active .leaflet-grab,
+    #gem15Map.draw-active .leaflet-interactive {
+      cursor: crosshair !important;
+    }
+    #gem15DrawBanner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 600;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+    }
+    #gem15DrawReadout {
+      position: absolute;
+      bottom: 24px;
+      left: 10px;
+      z-index: 600;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 4px;
+      box-shadow: 0 1px 6px rgba(15, 23, 42, 0.16);
+    }
+    #gem15DrawReadout.is-over {
+      border-color: #dc2626;
+      color: #b91c1c;
+      background: #fef2f2;
+    }
+    .roi-handle-corner {
+      width: 14px;
+      height: 14px;
+      background: #ffffff;
+      border: 2px solid #2563eb;
+      border-radius: 2px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+    }
+    .roi-handle-corner:hover {
+      background: #dbeafe;
+      transform: scale(1.12);
+    }
+    .roi-handle-nw, .roi-handle-se { cursor: nwse-resize; }
+    .roi-handle-ne, .roi-handle-sw { cursor: nesw-resize; }
+    .roi-handle-move {
+      width: 22px;
+      height: 22px;
+      background: rgba(37, 99, 235, 0.92);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: center;
+      cursor: move;
+      box-shadow: 0 1px 5px rgba(15, 23, 42, 0.35);
+      user-select: none;
+    }
+    .roi-anchor-dot {
+      width: 10px;
+      height: 10px;
+      background: #ea580c;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.4);
+    }
+    .map-roi-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
     }
     .container {
       max-width: 100% !important;
@@ -97,13 +185,35 @@
           <button type="button" class="button is-small is-light" data-bbox="72.99,26.27,73.06,26.33">Jodhpur (Mehrangarh)</button>
           <button type="button" class="button is-small is-light" data-bbox="77.28,32.00,77.38,32.08">Parvati Valley</button>
           <button type="button" class="button is-small is-light" data-bbox="7.61,45.94,7.71,46.01">Matterhorn</button>
-          <button type="button" class="button is-small is-info is-light" id="gem15DrawBtn" title="Click then drag on map (or hold Shift+Drag anytime)">Draw Box on Map</button>
         </div>
 
         <div class="columns is-multiline">
           <div class="column is-6">
-            <div id="gem15Map"></div>
-            <p class="help">Shift+Drag (or click <em>Draw Box on Map</em>) to select any WGS84 bounding box (&le;1.5&deg; per side), or edit coordinates directly.</p>
+            <div class="map-roi-toolbar">
+              <button type="button" class="button is-small is-info" id="gem15DrawBtn" title="Drag on the map, or click Corner 1 then Corner 2 (Esc to cancel)">&#x25AD; Draw Rectangle ROI</button>
+              <button type="button" class="button is-small is-light" id="gem15ViewBoxBtn" title="Set ROI to inner 70% of current map view">Use Current View</button>
+              <button type="button" class="button is-small is-light" id="gem15FitBtn" title="Center and zoom map to active ROI">Fit ROI</button>
+              <button type="button" class="button is-small is-light" id="gem15ExpandMapBtn" title="Toggle taller map height">Expand Map</button>
+              <div class="field has-addons mb-0" style="margin-left:auto;">
+                <div class="control">
+                  <input class="input is-small" type="text" id="gem15LocateInput" placeholder="Go to place or lat, lon…" style="width: 170px;">
+                </div>
+                <div class="control">
+                  <button type="button" class="button is-small is-light" id="gem15LocateBtn">Go</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="gem15MapWrap">
+              <div id="gem15Map"></div>
+              <div id="gem15DrawBanner" style="display:none;"></div>
+              <div id="gem15DrawReadout" style="display:none;"></div>
+            </div>
+
+            <div class="mt-2 is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 8px;">
+              <span id="gem15RoiInfo" class="tag is-info is-light">ROI: &mdash;</span>
+            </div>
+            <p class="help">Click <em>&#x25AD; Draw Rectangle ROI</em> (drag or click 2 corners), hold <strong>Shift+Drag</strong> anytime, or drag the blue corner/center handles to fine-tune (&le;1.5&deg;, max 9 tiles). Press <strong>Esc</strong> to cancel.</p>
           </div>
 
           <div class="column is-6">
@@ -406,6 +516,14 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
     const gem15GenerateBtn = document.getElementById('gem15GenerateBtn');
     const gem15CancelBtn = document.getElementById('gem15CancelBtn');
     const gem15DrawBtn = document.getElementById('gem15DrawBtn');
+    const gem15ViewBoxBtn = document.getElementById('gem15ViewBoxBtn');
+    const gem15FitBtn = document.getElementById('gem15FitBtn');
+    const gem15ExpandMapBtn = document.getElementById('gem15ExpandMapBtn');
+    const gem15LocateInput = document.getElementById('gem15LocateInput');
+    const gem15LocateBtn = document.getElementById('gem15LocateBtn');
+    const gem15DrawBanner = document.getElementById('gem15DrawBanner');
+    const gem15DrawReadout = document.getElementById('gem15DrawReadout');
+    const gem15RoiInfo = document.getElementById('gem15RoiInfo');
 
     // Local GeoTIFF controls
     const demInput = document.getElementById('demInput');
@@ -551,11 +669,54 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
     tabGem15.addEventListener('click', () => activateTab('gem15'));
     tabLocal.addEventListener('click', () => activateTab('local'));
 
-    // Interactive Leaflet Bounding Box Map
+    // Interactive Leaflet Bounding Box Map & Manual ROI Drawing/Editing
     let leafletMap = null;
     let bboxRect = null;
+    let editHandlesLayer = null;
+    const roiMarkers = { nw: null, ne: null, se: null, sw: null, center: null };
     let drawMode = false;
-    let drawStart = null;
+    let isDraggingBox = false;
+    let shiftDrawActive = false;
+    let firstCorner = null;
+    let firstCornerPx = null;
+    let draftRect = null;
+    let anchorMarker = null;
+    let cancelDraftFn = null;
+
+    function clampLon(v) { return Math.max(-180, Math.min(180, v)); }
+    function clampLat(v) { return Math.max(-85, Math.min(85, v)); }
+
+    function computeRoiStats(w, s, e, n) {
+      const minLon = clampLon(Math.min(w, e));
+      const maxLon = clampLon(Math.max(w, e));
+      const minLat = clampLat(Math.min(s, n));
+      const maxLat = clampLat(Math.max(s, n));
+      const lonSpan = maxLon - minLon;
+      const latSpan = maxLat - minLat;
+      const meanLatRad = ((minLat + maxLat) * 0.5) * (Math.PI / 180);
+      const kmPerDegLat = 111.32;
+      const kmPerDegLon = 111.32 * Math.max(0.05, Math.cos(meanLatRad));
+      const widthKm = lonSpan * kmPerDegLon;
+      const heightKm = latSpan * kmPerDegLat;
+      const areaKm2 = widthKm * heightKm;
+      const eps = 1e-7;
+      const tileCount = lonSpan > 1e-4 && latSpan > 1e-4
+        ? (Math.floor(maxLon - eps) - Math.floor(minLon) + 1) * (Math.floor(maxLat - eps) - Math.floor(minLat) + 1)
+        : 0;
+      const isValid = lonSpan > 1e-4 && latSpan > 1e-4 && lonSpan <= 1.5 && latSpan <= 1.5 && tileCount <= 9;
+      return { minLon, minLat, maxLon, maxLat, lonSpan, latSpan, widthKm, heightKm, areaKm2, tileCount, isValid };
+    }
+
+    function formatRoiLabel(st) {
+      const dims = `${st.widthKm.toFixed(2)} km × ${st.heightKm.toFixed(2)} km (${st.areaKm2.toFixed(1)} km²) · ${st.lonSpan.toFixed(3)}° × ${st.latSpan.toFixed(3)}° · ${st.tileCount} GEM-15 tile${st.tileCount === 1 ? '' : 's'}`;
+      if (st.lonSpan > 1.5 || st.latSpan > 1.5 || st.tileCount > 9) {
+        return `${dims} — exceeds 1.5° / 9-tile browser limit`;
+      }
+      if (st.lonSpan <= 1e-4 || st.latSpan <= 1e-4) {
+        return 'ROI too small — drag a wider rectangle';
+      }
+      return `ROI: ${dims}`;
+    }
 
     function getGem15Bbox() {
       const w = parseFloat(gem15West.value);
@@ -565,22 +726,55 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       return [Math.min(w, e), Math.min(s, n), Math.max(w, e), Math.max(s, n)];
     }
 
-    function setGem15Bbox(w, s, e, n, fitMap = false) {
-      const minLon = Math.min(w, e), maxLon = Math.max(w, e);
-      const minLat = Math.min(s, n), maxLat = Math.max(s, n);
+    function updateEditHandles(skipKey = null) {
+      if (!leafletMap || !editHandlesLayer) return;
+      const [w, s, e, n] = getGem15Bbox();
+      if (![w, s, e, n].every(Number.isFinite)) return;
+      const posMap = {
+        nw: [n, w],
+        ne: [n, e],
+        se: [s, e],
+        sw: [s, w],
+        center: [(s + n) * 0.5, (w + e) * 0.5],
+      };
+      for (const [key, latlng] of Object.entries(posMap)) {
+        if (roiMarkers[key] && key !== skipKey) {
+          roiMarkers[key].setLatLng(latlng);
+        }
+      }
+    }
+
+    function setGem15Bbox(w, s, e, n, fitMap = false, skipHandleKey = null) {
+      const minLon = clampLon(Math.min(w, e));
+      const maxLon = clampLon(Math.max(w, e));
+      const minLat = clampLat(Math.min(s, n));
+      const maxLat = clampLat(Math.max(s, n));
       gem15West.value = minLon.toFixed(4);
       gem15South.value = minLat.toFixed(4);
       gem15East.value = maxLon.toFixed(4);
       gem15North.value = maxLat.toFixed(4);
+      const stats = computeRoiStats(minLon, minLat, maxLon, maxLat);
+      if (gem15RoiInfo) {
+        gem15RoiInfo.textContent = formatRoiLabel(stats);
+        gem15RoiInfo.className = stats.isValid ? 'tag is-info is-light' : 'tag is-danger is-light';
+      }
       const bounds = [[minLat, minLon], [maxLat, maxLon]];
-      if (bboxRect) bboxRect.setBounds(bounds);
-      if (fitMap && leafletMap) leafletMap.fitBounds(bounds, { padding: [20, 20], animate: false });
+      if (bboxRect) {
+        bboxRect.setBounds(bounds);
+        bboxRect.setStyle({ color: stats.isValid ? '#2563eb' : '#dc2626' });
+      }
+      updateEditHandles(skipHandleKey);
+      if (fitMap && leafletMap) leafletMap.fitBounds(bounds, { padding: [24, 24], animate: false });
     }
 
     function initLeafletMap() {
-      if (typeof window.L === 'undefined') return;
+      if (typeof window.L === 'undefined') {
+        const [w, s, e, n] = getGem15Bbox();
+        setGem15Bbox(w, s, e, n, false);
+        return;
+      }
       const [w, s, e, n] = getGem15Bbox();
-      leafletMap = L.map('gem15Map', { boxZoom: false }).fitBounds([[s, w], [n, e]], { padding: [20, 20], animate: false });
+      leafletMap = L.map('gem15Map', { boxZoom: false }).fitBounds([[s, w], [n, e]], { padding: [24, 24], animate: false });
 
       const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
@@ -593,53 +787,342 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       osm.addTo(leafletMap);
       L.control.layers({ 'OpenStreetMap': osm, 'Esri Satellite': esri }).addTo(leafletMap);
 
-      bboxRect = L.rectangle([[s, w], [n, e]], { color: '#2563eb', weight: 2, fillOpacity: 0.14 }).addTo(leafletMap);
+      bboxRect = L.rectangle([[s, w], [n, e]], {
+        color: '#2563eb',
+        weight: 2,
+        fillOpacity: 0.14,
+        interactive: false,
+      }).addTo(leafletMap);
+
+      editHandlesLayer = L.layerGroup().addTo(leafletMap);
+      const cornerSpecs = [
+        { key: 'nw', title: 'Drag to resize North-West corner' },
+        { key: 'ne', title: 'Drag to resize North-East corner' },
+        { key: 'se', title: 'Drag to resize South-East corner' },
+        { key: 'sw', title: 'Drag to resize South-West corner' },
+      ];
+      for (const spec of cornerSpecs) {
+        const m = L.marker([s, w], {
+          draggable: true,
+          zIndexOffset: 500,
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="roi-handle-corner roi-handle-${spec.key}" data-corner="${spec.key}" title="${spec.title}"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+          }),
+        }).addTo(editHandlesLayer);
+        let fixedLon = w, fixedLat = s;
+        m.on('dragstart', () => {
+          const [bw, bs, be, bn] = getGem15Bbox();
+          fixedLon = spec.key.includes('w') ? be : bw;
+          fixedLat = spec.key.includes('n') ? bs : bn;
+        });
+        m.on('drag', () => {
+          const ll = m.getLatLng();
+          let nextLon = clampLon(ll.lng);
+          let nextLat = clampLat(ll.lat);
+          if (Math.abs(nextLon - fixedLon) < 0.0005) {
+            nextLon = fixedLon + (nextLon >= fixedLon ? 0.0005 : -0.0005);
+          }
+          if (Math.abs(nextLat - fixedLat) < 0.0005) {
+            nextLat = fixedLat + (nextLat >= fixedLat ? 0.0005 : -0.0005);
+          }
+          setGem15Bbox(fixedLon, fixedLat, nextLon, nextLat, false, spec.key);
+        });
+        m.on('dragend', () => updateEditHandles(null));
+        roiMarkers[spec.key] = m;
+      }
+
+      const moveMarker = L.marker([(s + n) * 0.5, (w + e) * 0.5], {
+        draggable: true,
+        zIndexOffset: 450,
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="roi-handle-move" title="Drag to move entire ROI">✥</div>',
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        }),
+      }).addTo(editHandlesLayer);
+      let moveStartLL = null;
+      let moveStartBbox = null;
+      moveMarker.on('dragstart', () => {
+        moveStartLL = moveMarker.getLatLng();
+        moveStartBbox = getGem15Bbox();
+      });
+      moveMarker.on('drag', () => {
+        if (!moveStartLL || !moveStartBbox) return;
+        const ll = moveMarker.getLatLng();
+        const [bw, bs, be, bn] = moveStartBbox;
+        const dLon = Math.max(-180 - bw, Math.min(180 - be, ll.lng - moveStartLL.lng));
+        const dLat = Math.max(-85 - bs, Math.min(85 - bn, ll.lat - moveStartLL.lat));
+        setGem15Bbox(bw + dLon, bs + dLat, be + dLon, bn + dLat, false, 'center');
+      });
+      moveMarker.on('dragend', () => updateEditHandles(null));
+      roiMarkers.center = moveMarker;
+
+      setGem15Bbox(w, s, e, n, false);
 
       const mapEl = document.getElementById('gem15Map');
+
+      function showBanner(msg) {
+        gem15DrawBanner.textContent = msg;
+        gem15DrawBanner.style.display = 'block';
+      }
+      function hideBanner() {
+        gem15DrawBanner.style.display = 'none';
+      }
+      function hideReadout() {
+        gem15DrawReadout.style.display = 'none';
+        gem15DrawReadout.classList.remove('is-over');
+      }
+
       function setDrawMode(on) {
         drawMode = on;
         mapEl.classList.toggle('draw-active', on);
-        gem15DrawBtn.classList.toggle('is-info', true);
         gem15DrawBtn.classList.toggle('is-light', !on);
-        gem15DrawBtn.textContent = on ? 'Dragging Box… (Release to Set)' : 'Draw Box on Map';
-        if (on) leafletMap.dragging.disable();
-        else leafletMap.dragging.enable();
+        gem15DrawBtn.textContent = on ? '✕ Cancel Draw (Esc)' : '▭ Draw Rectangle ROI';
+        if (on) {
+          leafletMap.dragging.disable();
+          if (editHandlesLayer && leafletMap.hasLayer(editHandlesLayer)) leafletMap.removeLayer(editHandlesLayer);
+          showBanner('Draw mode: drag box OR click Corner 1 then Corner 2 · Esc to cancel');
+        } else {
+          leafletMap.dragging.enable();
+          if (editHandlesLayer && !leafletMap.hasLayer(editHandlesLayer)) editHandlesLayer.addTo(leafletMap);
+          hideBanner();
+        }
       }
 
-      gem15DrawBtn.addEventListener('click', () => setDrawMode(!drawMode));
+      function clearDraftVisuals() {
+        if (draftRect) { draftRect.remove(); draftRect = null; }
+        if (anchorMarker) { anchorMarker.remove(); anchorMarker = null; }
+        firstCorner = null;
+        firstCornerPx = null;
+        isDraggingBox = false;
+        shiftDrawActive = false;
+        hideReadout();
+      }
+
+      function cancelDraft(keepDrawMode = false) {
+        clearDraftVisuals();
+        if (!keepDrawMode) setDrawMode(false);
+        else leafletMap.dragging.disable();
+      }
+      cancelDraftFn = cancelDraft;
+
+      function updateDraftRect(a, b) {
+        const minLat = clampLat(Math.min(a.lat, b.lat));
+        const maxLat = clampLat(Math.max(a.lat, b.lat));
+        const minLon = clampLon(Math.min(a.lng, b.lng));
+        const maxLon = clampLon(Math.max(a.lng, b.lng));
+        const st = computeRoiStats(minLon, minLat, maxLon, maxLat);
+        const color = st.isValid || (st.lonSpan <= 1e-4 || st.latSpan <= 1e-4) ? '#ea580c' : '#dc2626';
+        if (!draftRect) {
+          draftRect = L.rectangle([[minLat, minLon], [maxLat, maxLon]], {
+            color,
+            weight: 2,
+            dashArray: '6 4',
+            fillOpacity: 0.16,
+            interactive: false,
+          }).addTo(leafletMap);
+        } else {
+          draftRect.setBounds([[minLat, minLon], [maxLat, maxLon]]);
+          draftRect.setStyle({ color });
+        }
+        gem15DrawReadout.textContent = `${st.widthKm.toFixed(2)} km × ${st.heightKm.toFixed(2)} km (${st.areaKm2.toFixed(1)} km²) · ${st.tileCount} tile${st.tileCount === 1 ? '' : 's'}${st.lonSpan > 1.5 || st.latSpan > 1.5 || st.tileCount > 9 ? ' — >1.5°/9-tile limit!' : ''}`;
+        gem15DrawReadout.classList.toggle('is-over', st.lonSpan > 1.5 || st.latSpan > 1.5 || st.tileCount > 9);
+        gem15DrawReadout.style.display = 'block';
+      }
+
+      function commitDraft(a, b) {
+        const minLon = clampLon(Math.min(a.lng, b.lng));
+        const maxLon = clampLon(Math.max(a.lng, b.lng));
+        const minLat = clampLat(Math.min(a.lat, b.lat));
+        const maxLat = clampLat(Math.max(a.lat, b.lat));
+        if ((maxLon - minLon) > 0.0005 && (maxLat - minLat) > 0.0005) {
+          setGem15Bbox(minLon, minLat, maxLon, maxLat, false);
+          return true;
+        }
+        setStatus('Selected rectangle is too small — drag a wider area.', true);
+        return false;
+      }
+
+      function touchToPointAndLatLng(touch) {
+        const r = mapEl.getBoundingClientRect();
+        const pt = L.point(touch.clientX - r.left, touch.clientY - r.top);
+        return { pt, ll: leafletMap.containerPointToLatLng(pt) };
+      }
+
+      gem15DrawBtn.addEventListener('click', () => {
+        if (drawMode) cancelDraft(false);
+        else setDrawMode(true);
+      });
 
       leafletMap.on('mousedown', (ev) => {
-        if (!drawMode && !ev.originalEvent?.shiftKey) return;
-        drawStart = ev.latlng;
-        if (ev.originalEvent?.shiftKey && !drawMode) leafletMap.dragging.disable();
-      });
-      leafletMap.on('mousemove', (ev) => {
-        if (!drawStart) return;
-        setGem15Bbox(drawStart.lng, drawStart.lat, ev.latlng.lng, ev.latlng.lat, false);
-      });
-      const finishDraw = (ev) => {
-        if (!drawStart) return;
-        const end = ev?.latlng || drawStart;
-        if (Math.abs(end.lng - drawStart.lng) > 0.002 && Math.abs(end.lat - drawStart.lat) > 0.002) {
-          setGem15Bbox(drawStart.lng, drawStart.lat, end.lng, end.lat, false);
+        if (ev.originalEvent?.button && ev.originalEvent.button !== 0) return;
+        if (ev.originalEvent?.target?.closest?.('.leaflet-control, .roi-handle-corner, .roi-handle-move')) return;
+        const shiftNow = !!ev.originalEvent?.shiftKey;
+        if (!drawMode && !shiftNow) return;
+
+        if (drawMode && firstCorner && !isDraggingBox) {
+          commitDraft(firstCorner, ev.latlng);
+          cancelDraft(false);
+          return;
         }
-        drawStart = null;
-        if (drawMode) setDrawMode(false);
-        else leafletMap.dragging.enable();
-      };
-      leafletMap.on('mouseup', finishDraw);
+
+        clearDraftVisuals();
+        firstCorner = ev.latlng;
+        firstCornerPx = ev.containerPoint;
+        isDraggingBox = true;
+        shiftDrawActive = !drawMode && shiftNow;
+        leafletMap.dragging.disable();
+        if (editHandlesLayer && leafletMap.hasLayer(editHandlesLayer)) leafletMap.removeLayer(editHandlesLayer);
+        anchorMarker = L.marker(firstCorner, {
+          interactive: false,
+          zIndexOffset: 650,
+          icon: L.divIcon({ className: '', html: '<div class="roi-anchor-dot"></div>', iconSize: [10, 10], iconAnchor: [5, 5] }),
+        }).addTo(leafletMap);
+        showBanner('Drag to opposite corner and release to set ROI · Esc to cancel');
+      });
+
+      leafletMap.on('mousemove', (ev) => {
+        if (!firstCorner) return;
+        updateDraftRect(firstCorner, ev.latlng);
+      });
+
+      function finishMouseDraw(endLatLng, endContainerPt) {
+        if (!isDraggingBox || !firstCorner) return;
+        const dist = endContainerPt && firstCornerPx ? endContainerPt.distanceTo(firstCornerPx) : 999;
+        if (dist >= 6 && endLatLng) {
+          commitDraft(firstCorner, endLatLng);
+          cancelDraft(false);
+        } else if (drawMode) {
+          isDraggingBox = false;
+          showBanner('Corner 1 set — move and click opposite corner to finish ROI · Esc to cancel');
+        } else {
+          cancelDraft(false);
+        }
+      }
+
+      leafletMap.on('mouseup', (ev) => {
+        finishMouseDraw(ev.latlng, ev.containerPoint);
+      });
+
       window.addEventListener('mouseup', () => {
-        if (drawStart) {
-          drawStart = null;
-          if (drawMode) setDrawMode(false);
-          else leafletMap.dragging.enable();
+        if (isDraggingBox) {
+          cancelDraft(false);
+        }
+      });
+
+      mapEl.addEventListener('touchstart', (te) => {
+        if (!drawMode || te.touches.length !== 1) return;
+        if (te.target?.closest?.('.leaflet-control, .roi-handle-corner, .roi-handle-move')) return;
+        te.preventDefault();
+        const { pt, ll } = touchToPointAndLatLng(te.touches[0]);
+        clearDraftVisuals();
+        firstCorner = ll;
+        firstCornerPx = pt;
+        isDraggingBox = true;
+        anchorMarker = L.marker(firstCorner, {
+          interactive: false,
+          icon: L.divIcon({ className: '', html: '<div class="roi-anchor-dot"></div>', iconSize: [10, 10], iconAnchor: [5, 5] }),
+        }).addTo(leafletMap);
+      }, { passive: false });
+
+      mapEl.addEventListener('touchmove', (te) => {
+        if (!drawMode || !isDraggingBox || !firstCorner || te.touches.length !== 1) return;
+        te.preventDefault();
+        const { ll } = touchToPointAndLatLng(te.touches[0]);
+        updateDraftRect(firstCorner, ll);
+      }, { passive: false });
+
+      mapEl.addEventListener('touchend', (te) => {
+        if (!drawMode || !isDraggingBox || !firstCorner || !te.changedTouches.length) return;
+        te.preventDefault();
+        const { pt, ll } = touchToPointAndLatLng(te.changedTouches[0]);
+        finishMouseDraw(ll, pt);
+      }, { passive: false });
+
+      window.addEventListener('keydown', (ke) => {
+        if (ke.key === 'Escape' && (drawMode || firstCorner || isDraggingBox)) {
+          cancelDraft(false);
         }
       });
     }
     initLeafletMap();
 
+    gem15FitBtn.addEventListener('click', () => {
+      cancelDraftFn?.(false);
+      const [w, s, e, n] = getGem15Bbox();
+      if (Number.isFinite(w + s + e + n)) setGem15Bbox(w, s, e, n, true);
+    });
+
+    gem15ViewBoxBtn.addEventListener('click', () => {
+      cancelDraftFn?.(false);
+      if (!leafletMap) return;
+      const b = leafletMap.getBounds();
+      const rawW = b.getWest(), rawE = b.getEast(), rawS = b.getSouth(), rawN = b.getNorth();
+      const spanLon = rawE - rawW, spanLat = rawN - rawS;
+      const cw = rawW + 0.15 * spanLon, ce = rawE - 0.15 * spanLon;
+      const cs = rawS + 0.15 * spanLat, cn = rawN - 0.15 * spanLat;
+      const midLon = 0.5 * (cw + ce), midLat = 0.5 * (cs + cn);
+      const halfLon = Math.min(0.7, Math.max(0.002, 0.5 * (ce - cw)));
+      const halfLat = Math.min(0.7, Math.max(0.002, 0.5 * (cn - cs)));
+      setGem15Bbox(midLon - halfLon, midLat - halfLat, midLon + halfLon, midLat + halfLat, false);
+    });
+
+    gem15ExpandMapBtn.addEventListener('click', () => {
+      const mapEl = document.getElementById('gem15Map');
+      const expanded = mapEl.classList.toggle('map-expanded');
+      gem15ExpandMapBtn.textContent = expanded ? 'Compact Map' : 'Expand Map';
+      if (leafletMap) setTimeout(() => leafletMap.invalidateSize(), 180);
+    });
+
+    async function locateRoiQuery() {
+      const raw = (gem15LocateInput.value || '').trim();
+      if (!raw || !leafletMap) return;
+      cancelDraftFn?.(false);
+      const coordMatch = raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (coordMatch) {
+        const lat = clampLat(parseFloat(coordMatch[1]));
+        const lon = clampLon(parseFloat(coordMatch[2]));
+        setGem15Bbox(lon - 0.04, lat - 0.03, lon + 0.04, lat + 0.03, true);
+        setStatus(`Centered ROI at ${lat.toFixed(4)}°, ${lon.toFixed(4)}°.`);
+        return;
+      }
+      gem15LocateBtn.disabled = true;
+      try {
+        const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(raw)}`);
+        if (!resp.ok) throw new Error(`Geocoder HTTP ${resp.status}`);
+        const items = await resp.json();
+        if (!items || !items.length) throw new Error(`Location not found: "${raw}"`);
+        const item = items[0];
+        const bb = item.boundingbox ? item.boundingbox.map(Number) : null; // [S, N, W, E]
+        if (bb && bb.length === 4 && bb.every(Number.isFinite)) {
+          const midLat = 0.5 * (bb[0] + bb[1]);
+          const midLon = 0.5 * (bb[2] + bb[3]);
+          const halfLat = Math.min(0.25, Math.max(0.02, 0.5 * (bb[1] - bb[0])));
+          const halfLon = Math.min(0.25, Math.max(0.02, 0.5 * (bb[3] - bb[2])));
+          setGem15Bbox(midLon - halfLon, midLat - halfLat, midLon + halfLon, midLat + halfLat, true);
+        } else {
+          const lat = parseFloat(item.lat), lon = parseFloat(item.lon);
+          setGem15Bbox(lon - 0.04, lat - 0.03, lon + 0.04, lat + 0.03, true);
+        }
+        setStatus(`Moved map & ROI to ${item.display_name}.`);
+      } catch (err) {
+        setStatus(`Place lookup failed: ${err.message}`, true);
+      } finally {
+        gem15LocateBtn.disabled = false;
+      }
+    }
+    gem15LocateBtn.addEventListener('click', locateRoiQuery);
+    gem15LocateInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); locateRoiQuery(); }
+    });
+
     [gem15West, gem15South, gem15East, gem15North].forEach((inp) => {
       inp.addEventListener('change', () => {
+        cancelDraftFn?.(false);
         const [w, s, e, n] = getGem15Bbox();
         if (Number.isFinite(w + s + e + n)) setGem15Bbox(w, s, e, n, true);
       });
@@ -647,6 +1130,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
 
     document.querySelectorAll('#gem15Presets button[data-bbox]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        cancelDraftFn?.(false);
         const [w, s, e, n] = btn.dataset.bbox.split(',').map(Number);
         setGem15Bbox(w, s, e, n, true);
       });
