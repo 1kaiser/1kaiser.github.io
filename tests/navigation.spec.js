@@ -177,10 +177,31 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       const mapBox = await page.locator('#gem15Map').boundingBox();
       expect(mapBox && mapBox.width).toBeGreaterThan(200);
 
+      // 0) Verify idle vs active Draw button styling, CSS draw locks, and non-draggable tiles
+      await expect(page.locator('#gem15DrawBtn')).toHaveClass(/is-light/);
+      await page.locator('#gem15Map img.leaflet-tile').first().waitFor({ state: 'attached', timeout: 10000 });
+      const tileGuard = await page.evaluate(() => {
+        const imgs = Array.from(document.querySelectorAll('#gem15Map img.leaflet-tile'));
+        const ev = new Event('dragstart', { bubbles: true, cancelable: true });
+        imgs[0].dispatchEvent(ev);
+        return { count: imgs.length, draggable: imgs[0].draggable, dragPrevented: !imgs[0].dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true })) };
+      });
+      expect(tileGuard.count).toBeGreaterThan(0);
+      expect(tileGuard.draggable).toBe(false);
+      expect(tileGuard.dragPrevented).toBe(true);
+
       // 1) Manual drag-to-draw rectangle ROI
       const westInit = await page.locator('#gem15West').inputValue();
       await page.locator('#gem15DrawBtn').click();
+      await expect(page.locator('#gem15DrawBtn')).toHaveClass(/is-warning/);
+      await expect(page.locator('#gem15DrawBtn')).not.toHaveClass(/is-light/);
       await expect(page.locator('#gem15Map')).toHaveClass(/draw-active/);
+      const activeCss = await page.locator('#gem15Map').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { touchAction: cs.touchAction, userSelect: cs.userSelect };
+      });
+      expect(activeCss.touchAction).toBe('none');
+      expect(activeCss.userSelect).toBe('none');
       await expect(page.locator('#gem15DrawBanner')).toBeVisible();
       await page.mouse.move(mapBox.x + mapBox.width * 0.25, mapBox.y + mapBox.height * 0.25);
       await page.mouse.down();
@@ -188,10 +209,37 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await expect(page.locator('#gem15DrawReadout')).toBeVisible();
       await page.mouse.up();
       await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
+      await expect(page.locator('#gem15DrawBtn')).toHaveClass(/is-light/);
       const westDrag = await page.locator('#gem15West').inputValue();
       expect(westDrag).not.toBe(westInit);
       await expect(page.locator('.roi-handle-corner')).toHaveCount(4);
       await expect(page.locator('.roi-handle-move')).toHaveCount(1);
+
+      // 1b) Drag past map border & release outside map commits clamped ROI cleanly
+      const eastBeforeEdge = await page.locator('#gem15East').inputValue();
+      await page.locator('#gem15DrawBtn').click();
+      await page.mouse.move(mapBox.x + mapBox.width * 0.32, mapBox.y + mapBox.height * 0.28);
+      await page.mouse.down();
+      await page.mouse.move(mapBox.x + mapBox.width + 45, mapBox.y + mapBox.height * 0.72, { steps: 8 });
+      await expect(page.locator('#gem15DrawReadout')).toBeVisible();
+      await page.mouse.up();
+      await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
+      const eastAfterEdge = await page.locator('#gem15East').inputValue();
+      expect(eastAfterEdge).not.toBe(eastBeforeEdge);
+
+      // 1c) Shift+Drag draws without panning map pane
+      const westBeforeShift = await page.locator('#gem15West').inputValue();
+      const paneBeforeShift = await page.locator('#gem15Map .leaflet-map-pane').evaluate((el) => el.style.transform);
+      await page.keyboard.down('Shift');
+      await page.mouse.move(mapBox.x + mapBox.width * 0.22, mapBox.y + mapBox.height * 0.22);
+      await page.mouse.down();
+      await page.mouse.move(mapBox.x + mapBox.width * 0.58, mapBox.y + mapBox.height * 0.58, { steps: 8 });
+      const paneDuringShift = await page.locator('#gem15Map .leaflet-map-pane').evaluate((el) => el.style.transform);
+      await page.mouse.up();
+      await page.keyboard.up('Shift');
+      expect(paneDuringShift).toBe(paneBeforeShift);
+      const westAfterShift = await page.locator('#gem15West').inputValue();
+      expect(westAfterShift).not.toBe(westBeforeShift);
 
       // 2) Manual 2-click corner-to-corner rectangle ROI
       await page.locator('#gem15DrawBtn').click();
@@ -202,7 +250,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await page.mouse.click(mapBox.x + mapBox.width * 0.70, mapBox.y + mapBox.height * 0.70);
       await expect(page.locator('#gem15Map')).not.toHaveClass(/draw-active/);
       const westClick2 = await page.locator('#gem15West').inputValue();
-      expect(westClick2).not.toBe(westDrag);
+      expect(westClick2).not.toBe(westAfterShift);
 
       // 3) Escape cancels active drawing without mutating bbox
       await page.locator('#gem15DrawBtn').click();

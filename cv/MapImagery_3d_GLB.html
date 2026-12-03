@@ -39,13 +39,22 @@
       z-index: 1;
       transition: height 0.15s ease;
     }
+    #gem15Map,
+    #gem15Map img,
+    #gem15Map .leaflet-tile {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-user-drag: none;
+    }
     #gem15Map.map-expanded {
       height: 520px;
     }
     #gem15Map.draw-active,
+    #gem15Map.draw-active .leaflet-pane,
     #gem15Map.draw-active .leaflet-grab,
     #gem15Map.draw-active .leaflet-interactive {
       cursor: crosshair !important;
+      touch-action: none !important;
     }
     #gem15DrawBanner {
       position: absolute;
@@ -190,7 +199,7 @@
         <div class="columns is-multiline">
           <div class="column is-6">
             <div class="map-roi-toolbar">
-              <button type="button" class="button is-small is-info" id="gem15DrawBtn" title="Drag on the map, or click Corner 1 then Corner 2 (Esc to cancel)">&#x25AD; Draw Rectangle ROI</button>
+              <button type="button" class="button is-small is-info is-light" id="gem15DrawBtn" title="Drag on the map, or click Corner 1 then Corner 2 (Esc to cancel)">&#x25AD; Draw Rectangle ROI</button>
               <button type="button" class="button is-small is-light" id="gem15ViewBoxBtn" title="Set ROI to inner 70% of current map view">Use Current View</button>
               <button type="button" class="button is-small is-light" id="gem15FitBtn" title="Center and zoom map to active ROI">Fit ROI</button>
               <button type="button" class="button is-small is-light" id="gem15ExpandMapBtn" title="Toggle taller map height">Expand Map</button>
@@ -774,7 +783,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         return;
       }
       const [w, s, e, n] = getGem15Bbox();
-      leafletMap = L.map('gem15Map', { boxZoom: false }).fitBounds([[s, w], [n, e]], { padding: [24, 24], animate: false });
+      leafletMap = L.map('gem15Map', { boxZoom: false, worldCopyJump: true }).fitBounds([[s, w], [n, e]], { padding: [24, 24], animate: false });
 
       const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
@@ -783,6 +792,11 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 18,
         attribution: 'Esri World Imagery'
+      });
+      [osm, esri].forEach((tl) => {
+        tl.on('tileload', (ev) => {
+          if (ev.tile) ev.tile.draggable = false;
+        });
       });
       osm.addTo(leafletMap);
       L.control.layers({ 'OpenStreetMap': osm, 'Esri Satellite': esri }).addTo(leafletMap);
@@ -864,6 +878,9 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       setGem15Bbox(w, s, e, n, false);
 
       const mapEl = document.getElementById('gem15Map');
+      let activePointerId = null;
+      mapEl.querySelectorAll('img').forEach((img) => { img.draggable = false; });
+      mapEl.addEventListener('dragstart', (e) => e.preventDefault());
 
       function showBanner(msg) {
         gem15DrawBanner.textContent = msg;
@@ -880,20 +897,33 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       function setDrawMode(on) {
         drawMode = on;
         mapEl.classList.toggle('draw-active', on);
-        gem15DrawBtn.classList.toggle('is-light', !on);
+        gem15DrawBtn.className = on ? 'button is-small is-warning' : 'button is-small is-info is-light';
         gem15DrawBtn.textContent = on ? '✕ Cancel Draw (Esc)' : '▭ Draw Rectangle ROI';
         if (on) {
           leafletMap.dragging.disable();
+          leafletMap.doubleClickZoom.disable();
           if (editHandlesLayer && leafletMap.hasLayer(editHandlesLayer)) leafletMap.removeLayer(editHandlesLayer);
           showBanner('Draw mode: drag box OR click Corner 1 then Corner 2 · Esc to cancel');
         } else {
           leafletMap.dragging.enable();
+          leafletMap.doubleClickZoom.enable();
           if (editHandlesLayer && !leafletMap.hasLayer(editHandlesLayer)) editHandlesLayer.addTo(leafletMap);
           hideBanner();
         }
       }
 
+      function releaseActivePointer() {
+        if (activePointerId !== null) {
+          try {
+            if (mapEl.hasPointerCapture?.(activePointerId)) mapEl.releasePointerCapture(activePointerId);
+            else mapEl.releasePointerCapture?.(activePointerId);
+          } catch {}
+          activePointerId = null;
+        }
+      }
+
       function clearDraftVisuals() {
+        releaseActivePointer();
         if (draftRect) { draftRect.remove(); draftRect = null; }
         if (anchorMarker) { anchorMarker.remove(); anchorMarker = null; }
         firstCorner = null;
@@ -906,9 +936,23 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       function cancelDraft(keepDrawMode = false) {
         clearDraftVisuals();
         if (!keepDrawMode) setDrawMode(false);
-        else leafletMap.dragging.disable();
+        else {
+          leafletMap.dragging.disable();
+          leafletMap.doubleClickZoom.disable();
+        }
       }
       cancelDraftFn = cancelDraft;
+
+      function clientToClampedPointAndLatLng(clientX, clientY) {
+        const rect = mapEl.getBoundingClientRect();
+        const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
+        const pt = L.point(x, y);
+        const ll = leafletMap.containerPointToLatLng(pt).wrap();
+        ll.lat = clampLat(ll.lat);
+        ll.lng = clampLon(ll.lng);
+        return { pt, ll };
+      }
 
       function updateDraftRect(a, b) {
         const minLat = clampLat(Math.min(a.lat, b.lat));
@@ -947,54 +991,62 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         return false;
       }
 
-      function touchToPointAndLatLng(touch) {
-        const r = mapEl.getBoundingClientRect();
-        const pt = L.point(touch.clientX - r.left, touch.clientY - r.top);
-        return { pt, ll: leafletMap.containerPointToLatLng(pt) };
-      }
-
       gem15DrawBtn.addEventListener('click', () => {
         if (drawMode) cancelDraft(false);
         else setDrawMode(true);
       });
 
-      leafletMap.on('mousedown', (ev) => {
-        if (ev.originalEvent?.button && ev.originalEvent.button !== 0) return;
-        if (ev.originalEvent?.target?.closest?.('.leaflet-control, .roi-handle-corner, .roi-handle-move')) return;
-        const shiftNow = !!ev.originalEvent?.shiftKey;
+      mapEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target?.closest?.('.leaflet-control, .roi-handle-corner, .roi-handle-move')) return;
+        const shiftNow = !!e.shiftKey;
         if (!drawMode && !shiftNow) return;
 
+        e.preventDefault();
+        e.stopPropagation();
+
+        const { pt, ll } = clientToClampedPointAndLatLng(e.clientX, e.clientY);
+
         if (drawMode && firstCorner && !isDraggingBox) {
-          commitDraft(firstCorner, ev.latlng);
+          commitDraft(firstCorner, ll);
           cancelDraft(false);
           return;
         }
 
         clearDraftVisuals();
-        firstCorner = ev.latlng;
-        firstCornerPx = ev.containerPoint;
+        activePointerId = e.pointerId;
+        firstCorner = ll;
+        firstCornerPx = pt;
         isDraggingBox = true;
         shiftDrawActive = !drawMode && shiftNow;
         leafletMap.dragging.disable();
+        leafletMap.doubleClickZoom.disable();
         if (editHandlesLayer && leafletMap.hasLayer(editHandlesLayer)) leafletMap.removeLayer(editHandlesLayer);
+        try { mapEl.setPointerCapture(e.pointerId); } catch {}
         anchorMarker = L.marker(firstCorner, {
           interactive: false,
           zIndexOffset: 650,
           icon: L.divIcon({ className: '', html: '<div class="roi-anchor-dot"></div>', iconSize: [10, 10], iconAnchor: [5, 5] }),
         }).addTo(leafletMap);
         showBanner('Drag to opposite corner and release to set ROI · Esc to cancel');
-      });
+      }, { capture: true });
 
-      leafletMap.on('mousemove', (ev) => {
+      window.addEventListener('pointermove', (e) => {
         if (!firstCorner) return;
-        updateDraftRect(firstCorner, ev.latlng);
+        if (isDraggingBox && activePointerId !== null && e.pointerId !== activePointerId) return;
+        if (isDraggingBox) e.preventDefault();
+        const { ll } = clientToClampedPointAndLatLng(e.clientX, e.clientY);
+        updateDraftRect(firstCorner, ll);
       });
 
-      function finishMouseDraw(endLatLng, endContainerPt) {
+      window.addEventListener('pointerup', (e) => {
         if (!isDraggingBox || !firstCorner) return;
-        const dist = endContainerPt && firstCornerPx ? endContainerPt.distanceTo(firstCornerPx) : 999;
-        if (dist >= 6 && endLatLng) {
-          commitDraft(firstCorner, endLatLng);
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        releaseActivePointer();
+        const { pt, ll } = clientToClampedPointAndLatLng(e.clientX, e.clientY);
+        const dist = firstCornerPx ? pt.distanceTo(firstCornerPx) : 999;
+        if (dist >= 6) {
+          commitDraft(firstCorner, ll);
           cancelDraft(false);
         } else if (drawMode) {
           isDraggingBox = false;
@@ -1002,46 +1054,13 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         } else {
           cancelDraft(false);
         }
-      }
-
-      leafletMap.on('mouseup', (ev) => {
-        finishMouseDraw(ev.latlng, ev.containerPoint);
       });
 
-      window.addEventListener('mouseup', () => {
-        if (isDraggingBox) {
+      window.addEventListener('pointercancel', (e) => {
+        if (isDraggingBox && (activePointerId === null || e.pointerId === activePointerId)) {
           cancelDraft(false);
         }
       });
-
-      mapEl.addEventListener('touchstart', (te) => {
-        if (!drawMode || te.touches.length !== 1) return;
-        if (te.target?.closest?.('.leaflet-control, .roi-handle-corner, .roi-handle-move')) return;
-        te.preventDefault();
-        const { pt, ll } = touchToPointAndLatLng(te.touches[0]);
-        clearDraftVisuals();
-        firstCorner = ll;
-        firstCornerPx = pt;
-        isDraggingBox = true;
-        anchorMarker = L.marker(firstCorner, {
-          interactive: false,
-          icon: L.divIcon({ className: '', html: '<div class="roi-anchor-dot"></div>', iconSize: [10, 10], iconAnchor: [5, 5] }),
-        }).addTo(leafletMap);
-      }, { passive: false });
-
-      mapEl.addEventListener('touchmove', (te) => {
-        if (!drawMode || !isDraggingBox || !firstCorner || te.touches.length !== 1) return;
-        te.preventDefault();
-        const { ll } = touchToPointAndLatLng(te.touches[0]);
-        updateDraftRect(firstCorner, ll);
-      }, { passive: false });
-
-      mapEl.addEventListener('touchend', (te) => {
-        if (!drawMode || !isDraggingBox || !firstCorner || !te.changedTouches.length) return;
-        te.preventDefault();
-        const { pt, ll } = touchToPointAndLatLng(te.changedTouches[0]);
-        finishMouseDraw(ll, pt);
-      }, { passive: false });
 
       window.addEventListener('keydown', (ke) => {
         if (ke.key === 'Escape' && (drawMode || firstCorner || isDraggingBox)) {
