@@ -267,6 +267,7 @@
                   <select id="gem15Overlay">
                     <option value="esri" selected>Esri World Imagery (Satellite &middot; CORS)</option>
                     <option value="google">Google Satellite (Tiles &middot; CORS)</option>
+                    <option value="google-max">Google Satellite &mdash; Max Res (up to z21 &middot; 4K)</option>
                     <option value="eox-s2">EOX Sentinel-2 Cloudless (ESA &middot; CORS)</option>
                     <option value="none-hypsometric">None &mdash; Hypsometric Elevation Colors</option>
                     <option value="none-matte">None &mdash; Matte Shaded Terrain (Fastest)</option>
@@ -288,6 +289,24 @@
               </div>
 
               <div class="column is-6">
+                <label class="label is-small" for="gem15SatZoom">Satellite Tile Zoom / Resolution</label>
+                <div class="select is-small is-fullwidth">
+                  <select id="gem15SatZoom">
+                    <option value="auto" selected>Auto &mdash; Balanced (&le;64 tiles, up to z16)</option>
+                    <option value="high">High &mdash; Sharp (&le;196 tiles, up to z18 &middot; 2K)</option>
+                    <option value="ultra">Ultra &mdash; Very High (&le;400 tiles, up to z19 &middot; 4K)</option>
+                    <option value="max">Max &mdash; Full Provider Res (&le;625 tiles, up to z21 &middot; 4K)</option>
+                    <option value="z17">Force up to z17 (clamped &le;625 tiles)</option>
+                    <option value="z18">Force up to z18 (clamped &le;625 tiles)</option>
+                    <option value="z19">Force up to z19 (clamped &le;625 tiles)</option>
+                    <option value="z20">Force up to z20 (clamped &le;625 tiles)</option>
+                    <option value="z21">Force up to z21 (Google max, clamped &le;625 tiles)</option>
+                  </select>
+                </div>
+                <p class="help mt-1" id="gem15SatEstimate" style="font-size:0.75rem;"></p>
+              </div>
+
+              <div class="column is-12">
                 <label class="label is-small" for="gem15Exag">
                   Vertical Exaggeration: <span id="gem15ExagVal">1.00&times;</span>
                 </label>
@@ -516,6 +535,8 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
     const gem15North = document.getElementById('gem15North');
     const gem15Layer = document.getElementById('gem15Layer');
     const gem15Overlay = document.getElementById('gem15Overlay');
+    const gem15SatZoom = document.getElementById('gem15SatZoom');
+    const gem15SatEstimate = document.getElementById('gem15SatEstimate');
     const gem15GridSize = document.getElementById('gem15GridSize');
     const gem15Exag = document.getElementById('gem15Exag');
     const gem15ExagVal = document.getElementById('gem15ExagVal');
@@ -694,6 +715,63 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
 
     function clampLon(v) { return Math.max(-180, Math.min(180, v)); }
     function clampLat(v) { return Math.max(-85, Math.min(85, v)); }
+    function lonToMercX(lon) { return (lon + 180) / 360; }
+    function latToMercY(lat) {
+      const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat));
+      const rad = (clamped * Math.PI) / 180;
+      return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+    }
+
+    const SAT_PROVIDER_MAX_ZOOM = { esri: 19, google: 21, 'google-max': 21, 'eox-s2': 18 };
+    const SAT_PROFILE_SPEC = {
+      auto:  { maxTiles: 64,  maxZoom: 16, maxTexDim: 1536 },
+      high:  { maxTiles: 196, maxZoom: 18, maxTexDim: 2048 },
+      ultra: { maxTiles: 400, maxZoom: 19, maxTexDim: 4096 },
+      max:   { maxTiles: 625, maxZoom: 21, maxTexDim: 4096 },
+    };
+
+    function estimateSatTiles(bbox, overlayMode, satResMode) {
+      const maxZoomProvider = SAT_PROVIDER_MAX_ZOOM[overlayMode];
+      if (!maxZoomProvider) return null;
+      let spec = SAT_PROFILE_SPEC[satResMode];
+      if (!spec) {
+        const m = String(satResMode || '').match(/^z(\d{1,2})$/);
+        const zForce = m ? Math.max(2, Math.min(21, parseInt(m[1], 10))) : 16;
+        spec = { maxTiles: 625, maxZoom: zForce, maxTexDim: zForce >= 18 ? 4096 : (zForce >= 17 ? 2048 : 1536) };
+      }
+      const [west, south, east, north] = bbox;
+      if (![west, south, east, north].every(Number.isFinite) || east <= west || north <= south) return null;
+      const mx0 = lonToMercX(west), mx1 = lonToMercX(east);
+      const my0 = latToMercY(north), my1 = latToMercY(south);
+      const zCeil = Math.min(maxZoomProvider, spec.maxZoom);
+      for (let z = zCeil; z >= 2; z--) {
+        const n = Math.pow(2, z);
+        const xA = Math.floor(mx0 * n);
+        const xB = Math.floor(Math.min(n - 1, Math.max(xA, mx1 * n - 1e-9)));
+        const yA = Math.floor(my0 * n);
+        const yB = Math.floor(Math.min(n - 1, Math.max(yA, my1 * n - 1e-9)));
+        const nx = xB - xA + 1, ny = yB - yA + 1;
+        if ((nx * ny <= spec.maxTiles && nx * 256 <= 8192 && ny * 256 <= 8192) || z === 2) {
+          return { zoom: z, tiles: nx * ny, maxTexDim: spec.maxTexDim };
+        }
+      }
+      return null;
+    }
+
+    function updateSatEstimate() {
+      if (!gem15SatEstimate) return;
+      const mode = gem15Overlay.value;
+      const isNone = mode.startsWith('none-');
+      gem15SatZoom.disabled = isNone;
+      if (isNone) {
+        gem15SatEstimate.textContent = 'Imagery disabled — using elevation vertex / matte shading.';
+        return;
+      }
+      const est = estimateSatTiles(getGem15Bbox(), mode, gem15SatZoom.value);
+      gem15SatEstimate.textContent = est
+        ? `Est: ${est.tiles} tiles @ z${est.zoom} (up to ${est.maxTexDim} px texture)`
+        : 'Est: invalid bounding box';
+    }
 
     function computeRoiStats(w, s, e, n) {
       const minLon = clampLon(Math.min(w, e));
@@ -773,6 +851,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
         bboxRect.setStyle({ color: stats.isValid ? '#2563eb' : '#dc2626' });
       }
       updateEditHandles(skipHandleKey);
+      updateSatEstimate();
       if (fitMap && leafletMap) leafletMap.fitBounds(bounds, { padding: [24, 24], animate: false });
     }
 
@@ -1155,6 +1234,13 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
       });
     });
 
+    gem15Overlay.addEventListener('change', () => {
+      if (gem15Overlay.value === 'google-max') gem15SatZoom.value = 'max';
+      updateSatEstimate();
+    });
+    gem15SatZoom.addEventListener('change', updateSatEstimate);
+    updateSatEstimate();
+
     gem15Exag.addEventListener('input', () => {
       gem15ExagVal.textContent = `${parseFloat(gem15Exag.value).toFixed(2)}×`;
     });
@@ -1212,7 +1298,9 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
           }
 
           const overlayText = gem15Overlay.options[gem15Overlay.selectedIndex].text;
-          const satInfo = st.satTiles ? ` | Imagery: ${overlayText} (${st.satTiles} tiles @ z${st.satZoom})` : ` | Overlay: ${overlayText}`;
+          const satInfo = st.satTiles
+            ? ` | Imagery: ${overlayText} (${st.satTiles} tiles @ z${st.satZoom}${st.satTexW ? `, ${st.satTexW}×${st.satTexH} px` : ''})`
+            : ` | Overlay: ${overlayText}`;
           const voidInfo = st.rawNanPct > 0 ? ` | Voids: ${st.rawNanPct}% (filled ${st.filledPct}%)` : '';
           setStatus(
             `GLB ready (${(blob.size / 1048576).toFixed(2)} MB, ${st.elapsedMs} ms) — ` +
@@ -1241,6 +1329,7 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
           bbox,
           layer: gem15Layer.value,
           overlayMode: gem15Overlay.value,
+          satResMode: gem15SatZoom.value,
           gridSize: gem15GridSize.value,
           vertExag: parseFloat(gem15Exag.value) || 1.0,
           fillVoids: gem15FillVoids.checked,
@@ -1251,12 +1340,6 @@ Dual Cloud GEM-15 (WebWorker) &amp; Local GeoTIFF DEM-to-3D Pipeline
     });
 
     // --- Existing Local GeoTIFF (Loam / GDAL-WASM) Helpers & Handlers ---
-    function latToMercY(lat) {
-      const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat));
-      const rad = (clamped * Math.PI) / 180;
-      return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
-    }
-
     function latlngToTile(lat, lon, zoom) {
       const n = Math.pow(2, zoom);
       const x = Math.floor(((lon + 180) / 360) * n);

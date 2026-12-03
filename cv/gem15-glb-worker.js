@@ -23,14 +23,48 @@ const BAND_SPECS = {
   chm:     { tileLayer: 'chm', bandIdx: 0, label: 'Canopy/Structure Height (DSM - DTM)' },
 };
 
+const googleSatUrl = (z, x, y) =>
+  `https://mt${(x + y) & 3}.google.com/vt/lyrs=s&x=${x}&y=${y}&z=${z}`;
+
 const SAT_URLS = {
   esri: (z, x, y) =>
     `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
-  google: (z, x, y) =>
-    `https://mt1.google.com/vt/lyrs=s&x=${x}&y=${y}&z=${z}`,
+  google: googleSatUrl,
+  'google-max': googleSatUrl,
   'eox-s2': (z, x, y) =>
     `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/${z}/${y}/${x}.jpg`,
 };
+
+const SAT_PROVIDER_MAX_ZOOM = {
+  esri: 19,
+  google: 21,
+  'google-max': 21,
+  'eox-s2': 18,
+};
+
+const SAT_RES_PROFILES = {
+  auto:  { maxTiles: 64,  maxZoom: 16, maxTexDim: 1536, jpegQuality: 0.88, preserveNativeTex: false },
+  high:  { maxTiles: 196, maxZoom: 18, maxTexDim: 2048, jpegQuality: 0.90, preserveNativeTex: true },
+  ultra: { maxTiles: 400, maxZoom: 19, maxTexDim: 4096, jpegQuality: 0.92, preserveNativeTex: true },
+  max:   { maxTiles: 625, maxZoom: 21, maxTexDim: 4096, jpegQuality: 0.92, preserveNativeTex: true },
+};
+
+function resolveSatProfile(provider, satResMode) {
+  const mode = satResMode || (provider === 'google-max' ? 'max' : 'auto');
+  if (SAT_RES_PROFILES[mode]) return SAT_RES_PROFILES[mode];
+  const m = String(mode).match(/^z(\d{1,2})$/);
+  if (m) {
+    const z = Math.max(2, Math.min(21, parseInt(m[1], 10)));
+    return {
+      maxTiles: 625,
+      maxZoom: z,
+      maxTexDim: z >= 18 ? 4096 : (z >= 17 ? 2048 : 1536),
+      jpegQuality: z >= 18 ? 0.92 : 0.88,
+      preserveNativeTex: z >= 17,
+    };
+  }
+  return SAT_RES_PROFILES.auto;
+}
 
 let aborted = false;
 
@@ -379,6 +413,7 @@ function latToMercY(lat) {
 
 async function fetchSatelliteJpeg({
   provider,
+  satResMode,
   bbox,
   dstBounds,
   dstProj,
@@ -393,22 +428,27 @@ async function fetchSatelliteJpeg({
     throw new Error('OffscreenCanvas unavailable in Worker.');
   }
 
+  const profile = resolveSatProfile(provider, satResMode);
+  const zCeil = Math.min(SAT_PROVIDER_MAX_ZOOM[provider] || 18, profile.maxZoom);
+
   const [west, south, east, north] = bbox;
   const mx0 = lonToMercX(west);
   const mx1 = lonToMercX(east);
   const my0 = latToMercY(north);
   const my1 = latToMercY(south);
 
-  // Pick zoom keeping tile count <= 64
-  let zoom = 16;
+  // Pick highest zoom within both tile-count cap and 8192px stitch-canvas guard
+  let zoom = 2;
   let minTx = 0, maxTx = 0, minTy = 0, maxTy = 0;
-  for (let z = 16; z >= 2; z--) {
+  for (let z = zCeil; z >= 2; z--) {
     const n = Math.pow(2, z);
     const xA = Math.floor(mx0 * n);
     const xB = Math.floor(Math.min(n - 1, Math.max(xA, mx1 * n - 1e-9)));
     const yA = Math.floor(my0 * n);
     const yB = Math.floor(Math.min(n - 1, Math.max(yA, my1 * n - 1e-9)));
-    if ((xB - xA + 1) * (yB - yA + 1) <= 64 || z === 2) {
+    const nx = xB - xA + 1;
+    const ny = yB - yA + 1;
+    if ((nx * ny <= profile.maxTiles && nx * 256 <= 8192 && ny * 256 <= 8192) || z === 2) {
       zoom = z;
       minTx = xA;
       maxTx = xB;
@@ -431,7 +471,7 @@ async function fetchSatelliteJpeg({
   const sCtx = stitchCanvas.getContext('2d');
 
   let done = 0;
-  const CONC = 8;
+  const CONC = profile.maxTiles > 64 ? 12 : 8;
   let nextIdx = 0;
   async function workerPull() {
     while (nextIdx < tileTasks.length) {
@@ -458,8 +498,25 @@ async function fetchSatelliteJpeg({
   await Promise.all(Array.from({ length: Math.min(CONC, tileTasks.length) }, workerPull));
 
   const srcData = sCtx.getImageData(0, 0, stitchW, stitchH).data;
-  const outW = Math.min(1536, Math.max(256, Math.round(targetW)));
-  const outH = Math.min(1536, Math.max(256, Math.round(targetH)));
+  let outW, outH;
+  if (profile.preserveNativeTex) {
+    const widthM = Math.max(1e-3, dstBounds[2] - dstBounds[0]);
+    const heightM = Math.max(1e-3, dstBounds[3] - dstBounds[1]);
+    const worldPxZ = Math.pow(2, zoom) * 256;
+    const cropW = Math.max(256, (mx1 - mx0) * worldPxZ);
+    const cropH = Math.max(256, (my1 - my0) * worldPxZ);
+    const desiredMax = Math.max(targetW, targetH, Math.min(profile.maxTexDim, Math.ceil(Math.max(cropW, cropH))));
+    if (widthM >= heightM) {
+      outW = Math.min(profile.maxTexDim, Math.max(256, desiredMax));
+      outH = Math.min(profile.maxTexDim, Math.max(256, Math.round(outW * (heightM / widthM))));
+    } else {
+      outH = Math.min(profile.maxTexDim, Math.max(256, desiredMax));
+      outW = Math.min(profile.maxTexDim, Math.max(256, Math.round(outH * (widthM / heightM))));
+    }
+  } else {
+    outW = Math.min(profile.maxTexDim, Math.max(256, Math.round(targetW)));
+    outH = Math.min(profile.maxTexDim, Math.max(256, Math.round(targetH)));
+  }
   const outCanvas = new OffscreenCanvas(outW, outH);
   const oCtx = outCanvas.getContext('2d');
   const outImg = oCtx.createImageData(outW, outH);
@@ -534,7 +591,7 @@ async function fetchSatelliteJpeg({
   }
 
   oCtx.putImageData(outImg, 0, 0);
-  const blob = await outCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.88 });
+  const blob = await outCanvas.convertToBlob({ type: 'image/jpeg', quality: profile.jpegQuality });
   return {
     jpegBytes: new Uint8Array(await blob.arrayBuffer()),
     texW: outW,
@@ -1047,6 +1104,7 @@ async function runPipeline(cfg) {
   if (SAT_URLS[cfg.overlayMode]) {
     satRes = await fetchSatelliteJpeg({
       provider: cfg.overlayMode,
+      satResMode: cfg.satResMode,
       bbox,
       dstBounds,
       dstProj,
@@ -1107,6 +1165,8 @@ async function runPipeline(cfg) {
         filledPct: voidStats.filledPct,
         satZoom: satRes ? satRes.zoom : null,
         satTiles: satRes ? satRes.tileCount : 0,
+        satTexW: satRes ? satRes.texW : null,
+        satTexH: satRes ? satRes.texH : null,
         elapsedMs: Math.round(elapsedMs),
       },
     },

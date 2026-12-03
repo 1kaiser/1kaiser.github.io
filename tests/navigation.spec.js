@@ -275,7 +275,12 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       await page.locator('#gem15Presets button', { hasText: 'Jodhpur (Mehrangarh)' }).click();
       await page.locator('#gem15GridSize').selectOption('256');
       await page.locator('#gem15Layer').selectOption('dtm');
+      await page.locator('#gem15Overlay').selectOption('google-max');
+      await expect(page.locator('#gem15SatZoom')).toHaveValue('max');
+      await expect(page.locator('#gem15SatEstimate')).toContainText('@ z');
       await page.locator('#gem15Overlay').selectOption('none-hypsometric');
+      await expect(page.locator('#gem15SatZoom')).toBeDisabled();
+      await expect(page.locator('#gem15SatEstimate')).toContainText('Imagery disabled');
       await page.locator('#gem15GenerateBtn').click();
       await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
       await expect(page.locator('#viewer')).toHaveAttribute('src', /^blob:/);
@@ -295,9 +300,25 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
 
       await page.locator('#gem15Layer').selectOption('dsm');
       await page.locator('#gem15Overlay').selectOption('esri');
+      await expect(page.locator('#gem15SatZoom')).toBeEnabled();
+      await page.locator('#gem15SatZoom').selectOption('auto');
       await page.locator('#gem15GenerateBtn').click();
       await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 45000 });
       await expect(page.locator('#status.notification')).toContainText('Esri');
+
+      // High-zoom Google Satellite Max Res test on compact Mehrangarh Fort bbox
+      await page.locator('#gem15West').fill('73.012');
+      await page.locator('#gem15South').fill('26.292');
+      await page.locator('#gem15East').fill('73.026');
+      await page.locator('#gem15North').fill('26.304');
+      await page.locator('#gem15North').dispatchEvent('change');
+      await page.locator('#gem15Overlay').selectOption('google-max');
+      await expect(page.locator('#gem15SatZoom')).toHaveValue('max');
+      await expect(page.locator('#gem15SatEstimate')).toContainText(/@ z(1[89]|2[01])/);
+      await page.locator('#gem15GenerateBtn').click();
+      await expect(page.locator('#status.notification')).toContainText('GLB ready', { timeout: 60000 });
+      await expect(page.locator('#status.notification')).toContainText(/@ z(1[89]|2[01])/);
+      await expect(page.locator('#status.notification')).toContainText(/\d+×\d+ px/);
 
       await page.goto(BASE_URL + '/cv/dem-to-glb.html', { waitUntil: 'domcontentloaded' });
       await page.waitForURL(/\/cv\/MapImagery_3d_GLB\.html$/, { timeout: 15000 });
