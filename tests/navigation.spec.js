@@ -580,14 +580,17 @@ test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ pa
     { path: '/solv3r-webgpu/', checkRef: async () => {
       await expect(page.locator('#modelSourceSelect')).toHaveValue('hf');
       await expect(page.locator('#backendSelect')).toHaveValue('litert');
-      await expect(page.locator('#pipelineModeSelect')).toHaveValue('moge2');
+      await expect(page.locator('#pipelineModeSelect')).toHaveCount(0);
+      await expect(page.locator('#modeMoge3Btn')).toHaveCount(0);
+      await expect(page.locator('#modeDp2Btn')).toHaveCount(0);
       await expect(page.locator('#framesGrid .frame-tile')).toHaveCount(4);
       const apiVersion = await page.evaluate(() => window.SOLV3R_AGENT_API?.version);
-      expect(apiVersion).toBe('1.2.1');
+      expect(apiVersion).toBe('2.0.0');
       await page.locator('#refsBtn').click();
       await expect(page.locator('#refsModal')).toHaveClass(/open/);
-      await expect(page.locator('#refsModal')).toContainText('Apple Machine Learning Research Model License Agreement');
       await expect(page.locator('#refsModal')).toContainText('Solv3R');
+      await expect(page.locator('#refsModal')).toContainText('MoGe-2');
+      await expect(page.locator('#refsModal')).not.toContainText('Depth Pro');
       await page.keyboard.press('Escape');
       await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
     }}
