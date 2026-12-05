@@ -68,7 +68,7 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/proccessing_sketches/',
     '/Positive/',
     '/ResearchHabbit/',
-    '/solv3r-webgpu/'
+    '/moge2_solv3r/'
   ];
 
   for (const href of expectedHrefs) {
@@ -577,7 +577,7 @@ test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ pa
       await page.locator('#viewMap').click();
       await expect(page.locator('#mapCanvas')).toBeVisible();
     }},
-    { path: '/solv3r-webgpu/', checkRef: async () => {
+    { path: '/moge2_solv3r/', checkRef: async () => {
       await expect(page.locator('#modelSourceSelect')).toHaveValue('hf');
       await expect(page.locator('#backendSelect')).toHaveValue('litert');
       await expect(page.locator('#pipelineModeSelect')).toHaveCount(0);

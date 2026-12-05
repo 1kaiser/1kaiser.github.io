@@ -58,7 +58,7 @@ This project leverages several key technologies and AI assistance:
 *   **LLM Consistency Vis**: [Live Demo](https://1kaiser.github.io/llm-consistency-vis/) | [GitHub](https://github.com/1kaiser/llm-consistency-vis)
 *   **LLM Wordgraph Exact**: [Live Demo](https://1kaiser.github.io/llm-wordgraph-exact/) | [GitHub](https://github.com/1kaiser/llm-wordgraph-exact)
 *   **Graph Queen**: [Live Demo](https://1kaiser.github.io/graph-queen/) | [GitHub](https://github.com/1kaiser/graph-queen)
-*   **Solv3R 3D WebGPU**: [Live Demo](https://1kaiser.github.io/solv3r-webgpu/) | [GitHub](https://github.com/1kaiser/solv3r-webgpu)
+*   **moge2_solv3r**: [Live Demo](https://1kaiser.github.io/moge2_solv3r/) | [GitHub](https://github.com/1kaiser/moge2_solv3r)
 
 ## Current Folder Structure
 
