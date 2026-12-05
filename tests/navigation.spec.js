@@ -584,8 +584,16 @@ test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ pa
       await expect(page.locator('#modeMoge3Btn')).toHaveCount(0);
       await expect(page.locator('#modeDp2Btn')).toHaveCount(0);
       await expect(page.locator('#framesGrid .frame-tile')).toHaveCount(4);
-      const apiVersion = await page.evaluate(() => window.SOLV3R_AGENT_API?.version);
-      expect(apiVersion).toBe('2.0.0');
+      await expect(page.locator('#exportGlbBtn')).toBeVisible();
+      await expect(page.locator('#toggleRenderStyleBtn')).toBeVisible();
+      const apiInfo = await page.evaluate(() => ({
+        version: window.SOLV3R_AGENT_API?.version,
+        hasExportGlb: typeof window.SOLV3R_AGENT_API?.exportTexturedMeshGlb === 'function',
+        hasSetRenderStyle: typeof window.SOLV3R_AGENT_API?.setRenderStyle === 'function',
+      }));
+      expect(apiInfo.version).toBe('2.1.0');
+      expect(apiInfo.hasExportGlb).toBe(true);
+      expect(apiInfo.hasSetRenderStyle).toBe(true);
       await page.locator('#refsBtn').click();
       await expect(page.locator('#refsModal')).toHaveClass(/open/);
       await expect(page.locator('#refsModal')).toContainText('Solv3R');
