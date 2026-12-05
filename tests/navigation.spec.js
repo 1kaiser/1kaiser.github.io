@@ -10,7 +10,7 @@ async function stubHeavyWeights(page) {
     if (
       url.includes('huggingface.co') ||
       url.includes('.hf.co/') ||
-      /\.(onnx|onnx_data)(\?|$)/i.test(url) ||
+      /\.(onnx|onnx_data|tflite)(\?|$)/i.test(url) ||
       url.includes('corpus-embeddings.bin') ||
       url.includes('releases/download/')
     ) {
@@ -67,7 +67,8 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/wordy/',
     '/proccessing_sketches/',
     '/Positive/',
-    '/ResearchHabbit/'
+    '/ResearchHabbit/',
+    '/solv3r-webgpu/'
   ];
 
   for (const href of expectedHrefs) {
@@ -526,7 +527,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
   }
 });
 
-test('all 9 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
+test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
   test.skip(!RUN_SUBREPOS, 'Skipped on local-only HTTP server unless BASE_URL=https://1kaiser.github.io');
   await stubHeavyWeights(page);
 
@@ -575,6 +576,20 @@ test('all 9 linked sub-repository GitHub Pages deployments (live)', async ({ pag
       await expect(page.locator('#detailPane')).toHaveClass(/visible/);
       await page.locator('#viewMap').click();
       await expect(page.locator('#mapCanvas')).toBeVisible();
+    }},
+    { path: '/solv3r-webgpu/', checkRef: async () => {
+      await expect(page.locator('#modelSourceSelect')).toHaveValue('hf');
+      await expect(page.locator('#backendSelect')).toHaveValue('litert');
+      await expect(page.locator('#pipelineModeSelect')).toHaveValue('moge2');
+      await expect(page.locator('#framesGrid .frame-tile')).toHaveCount(4);
+      const apiVersion = await page.evaluate(() => window.SOLV3R_AGENT_API?.version);
+      expect(apiVersion).toBe('1.2.1');
+      await page.locator('#refsBtn').click();
+      await expect(page.locator('#refsModal')).toHaveClass(/open/);
+      await expect(page.locator('#refsModal')).toContainText('Apple Machine Learning Research Model License Agreement');
+      await expect(page.locator('#refsModal')).toContainText('Solv3R');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
     }}
   ];
 
