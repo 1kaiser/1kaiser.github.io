@@ -607,8 +607,19 @@ test('all 11 linked sub-repository GitHub Pages deployments (live)', async ({ pa
       await expect(page.locator('#tileCanvas')).toBeVisible();
       await expect(page.locator('#sceneModeBar button')).toHaveCount(4);
       await expect(page.locator('.tile-btn')).toHaveCount(4);
-      const hasApi = await page.evaluate(() => typeof window.GRAINLOOP_AGENT_API?.runModel === 'function');
-      expect(hasApi).toBe(true);
+      await expect(page.locator('#downloadSkillBtn')).toBeVisible();
+      const apiInfo = await page.evaluate(() => ({
+        version: window.GRAINLOOP_AGENT_API?.version,
+        hasGetSkill: typeof window.GRAINLOOP_AGENT_API?.getSkillMarkdown === 'function',
+        hasAnalyzeUrl: typeof window.GRAINLOOP_AGENT_API?.analyzeImageUrl === 'function',
+        hasExportJson: typeof window.GRAINLOOP_AGENT_API?.exportJson === 'function',
+        embeddedSkillLen: (document.getElementById('grainloop-agent-skill')?.textContent || '').trim().length,
+      }));
+      expect(apiInfo.version).toBe('1.1.0');
+      expect(apiInfo.hasGetSkill).toBe(true);
+      expect(apiInfo.hasAnalyzeUrl).toBe(true);
+      expect(apiInfo.hasExportJson).toBe(true);
+      expect(apiInfo.embeddedSkillLen).toBeGreaterThan(500);
       await page.locator('#refsBtn').click();
       await expect(page.locator('#refsModal')).toHaveClass(/open/);
       await expect(page.locator('#refsModal')).toContainText('LoopGrainViT');
