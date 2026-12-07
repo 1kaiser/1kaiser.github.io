@@ -68,7 +68,8 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/proccessing_sketches/',
     '/Positive/',
     '/ResearchHabbit/',
-    '/moge2_solv3r/'
+    '/moge2_solv3r/',
+    '/grainloop-edge/'
   ];
 
   for (const href of expectedHrefs) {
@@ -527,7 +528,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
   }
 });
 
-test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
+test('all 11 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
   test.skip(!RUN_SUBREPOS, 'Skipped on local-only HTTP server unless BASE_URL=https://1kaiser.github.io');
   await stubHeavyWeights(page);
 
@@ -599,6 +600,18 @@ test('all 10 linked sub-repository GitHub Pages deployments (live)', async ({ pa
       await expect(page.locator('#refsModal')).toContainText('Solv3R');
       await expect(page.locator('#refsModal')).toContainText('MoGe-2');
       await expect(page.locator('#refsModal')).not.toContainText('Depth Pro');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
+    }},
+    { path: '/grainloop-edge/?autorun=0', checkRef: async () => {
+      await expect(page.locator('#tileCanvas')).toBeVisible();
+      await expect(page.locator('#sceneModeBar button')).toHaveCount(4);
+      await expect(page.locator('.tile-btn')).toHaveCount(4);
+      const hasApi = await page.evaluate(() => typeof window.GRAINLOOP_AGENT_API?.runModel === 'function');
+      expect(hasApi).toBe(true);
+      await page.locator('#refsBtn').click();
+      await expect(page.locator('#refsModal')).toHaveClass(/open/);
+      await expect(page.locator('#refsModal')).toContainText('LoopGrainViT');
       await page.keyboard.press('Escape');
       await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
     }}

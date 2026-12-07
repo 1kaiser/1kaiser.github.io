@@ -59,6 +59,7 @@ This project leverages several key technologies and AI assistance:
 *   **LLM Wordgraph Exact**: [Live Demo](https://1kaiser.github.io/llm-wordgraph-exact/) | [GitHub](https://github.com/1kaiser/llm-wordgraph-exact)
 *   **Graph Queen**: [Live Demo](https://1kaiser.github.io/graph-queen/) | [GitHub](https://github.com/1kaiser/graph-queen)
 *   **moge2_solv3r**: [Live Demo](https://1kaiser.github.io/moge2_solv3r/) | [GitHub](https://github.com/1kaiser/moge2_solv3r)
+*   **GrainLoop Edge**: [Live Demo](https://1kaiser.github.io/grainloop-edge/) | [GitHub](https://github.com/1kaiser/grainloop-edge)
 
 ## Current Folder Structure
 
