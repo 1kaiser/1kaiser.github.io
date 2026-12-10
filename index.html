@@ -108,7 +108,7 @@
   </div>
   <!-- ==================== END SOUNDCLOUD INTEGRATION ==================== -->
 
-  <!-- Modal overlay for enlarged model view (supports single or synchronized side-by-side comparison) -->
+  <!-- Modal overlay for enlarged model view (paired models automatically enable draggable CSS overlay wipe curtain) -->
   <div class="overlay" id="modelOverlay">
     <div class="modal">
       <button class="close-button" id="closeButton" aria-label="Close modal">×</button>
@@ -122,10 +122,8 @@
             ar
             ar-modes="webxr scene-viewer quick-look">
           </model-viewer>
-          <div id="modalPrimaryLabel" class="modal-pane-label" hidden></div>
           <div id="modalLoadingBadge" class="modal-loading-badge" hidden>Loading 3D model…</div>
         </div>
-        <div id="modalSplitDivider" class="modal-split-divider" hidden></div>
         <div id="modalSecondaryPane" class="modal-pane modal-pane-secondary" hidden>
           <model-viewer
             id="modalSecondaryViewer"
@@ -135,29 +133,29 @@
             ar
             ar-modes="webxr scene-viewer quick-look">
           </model-viewer>
-          <div id="modalSecondaryLabel" class="modal-pane-label modal-pane-label-thermal" hidden></div>
-          <div id="modalThermalLegend" class="modal-thermal-legend" hidden>
-            <div class="modal-thermal-legend-bar"></div>
-            <div class="modal-thermal-legend-ticks">
-              <span id="modalThermalMin">32.6 °C</span>
-              <span id="modalThermalMid">39.2 °C</span>
-              <span id="modalThermalMax">45.9 °C</span>
-            </div>
-            <div id="modalThermalNote" class="modal-thermal-legend-note"></div>
-          </div>
           <div id="modalSecondaryLoadingBadge" class="modal-loading-badge" hidden>Loading comparison model…</div>
+        </div>
+        <div id="modalWipeHandle" class="modal-wipe-handle" role="slider" tabindex="0"
+             aria-label="Drag partition between Optical RGB and Thermal 3D"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden>
+          <div class="modal-wipe-line"></div>
+          <div class="modal-wipe-knob" aria-hidden="true">&#x25C0;&nbsp;&#x25B6;</div>
+          <div id="modalWipePct" class="modal-wipe-pct" aria-hidden="true">50%</div>
+        </div>
+        <div id="modalPrimaryLabel" class="modal-pane-label" hidden></div>
+        <div id="modalSecondaryLabel" class="modal-pane-label modal-pane-label-thermal" hidden></div>
+        <div id="modalThermalLegend" class="modal-thermal-legend" hidden>
+          <div class="modal-thermal-legend-bar"></div>
+          <div class="modal-thermal-legend-ticks">
+            <span id="modalThermalMin">32.6 °C</span>
+            <span id="modalThermalMid">39.2 °C</span>
+            <span id="modalThermalMax">45.9 °C</span>
+          </div>
+          <div id="modalThermalNote" class="modal-thermal-legend-note"></div>
         </div>
       </div>
       <div class="modal-button-container">
         <a id="modalDownloadBtn" href="#" download class="modal-download-btn">Download</a>
-        <a id="modalSecondaryDownloadBtn" href="#" download class="modal-download-btn modal-secondary-download-btn" hidden>Download Thermal</a>
-        <button id="modalSplitBtn" class="modal-split-btn" type="button" aria-pressed="false">
-          <span>Side-by-Side</span>
-        </button>
-        <button id="modalSyncBtn" class="modal-sync-btn is-active" type="button" aria-pressed="true" hidden>
-          <span>Sync Camera</span>
-        </button>
-        <select id="modalCompareSelect" class="modal-compare-select" aria-label="Secondary comparison model" hidden></select>
         <button id="modalDeployBtn" class="modal-deploy-btn">
           <span>Deploy to Mobile</span>
         </button>

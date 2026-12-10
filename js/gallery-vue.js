@@ -63,8 +63,6 @@ const GalleryApp = {
           primaryLabel: model.primaryLabel || model.title,
           secondaryLabel: model.secondaryLabel || '',
           primaryDownloadName: model.primaryDownloadName || '',
-          secondaryDownloadName: model.secondaryDownloadName || '',
-          defaultViewMode: model.defaultViewMode || 'single',
           cameraOrbit: model.cameraOrbit || '',
           cameraTarget: model.cameraTarget || '',
           thermalLegend: model.thermalLegend || null

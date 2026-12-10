@@ -104,8 +104,6 @@ window.modelsConfig = [
     primaryLabel: "Optical RGB · 1.22M tris",
     secondaryLabel: "HT-203U Thermal · 1.04M tris (16.9–53.6 °C)",
     primaryDownloadName: "session2_16view_calibrated_rgb.glb",
-    secondaryDownloadName: "session2_16view_calibrated_thermal_only_mesh.glb",
-    defaultViewMode: "split",
     cameraOrbit: "-35deg 68deg 32m",
     cameraTarget: "2.5m 1.4m -3.5m",
     thermalLegend: {
@@ -116,7 +114,7 @@ window.modelsConfig = [
     },
     poster: "./models/session2_16view_thermal_pair.webp",
     title: "Session 2 RGB + Thermal 3D",
-    description: "16-view LoopViM + MoGe-3 optical RGB & HT-203U thermal meshes (side-by-side)",
+    description: "16-view LoopViM + MoGe-3 optical RGB & HT-203U thermal meshes (interactive wipe overlay)",
     alt: "Session 2 16-view calibrated optical RGB and HT-203U thermal 3D meshes"
   }
 ];

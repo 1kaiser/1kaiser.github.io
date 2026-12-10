@@ -90,41 +90,48 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
 
   await expect(page.locator('.model-card-pair-badge')).toBeVisible();
 
+  await expect(page.locator('#modalViewModeGroup')).toHaveCount(0);
+  await expect(page.locator('#modalSyncBtn')).toHaveCount(0);
+  await expect(page.locator('#modalSplitBtn')).toHaveCount(0);
+  await expect(page.locator('#modalCompareSelect')).toHaveCount(0);
+  await expect(page.locator('#modalSecondaryDownloadBtn')).toHaveCount(0);
+
   await page.locator('.model-card').first().hover();
   await page.locator('.model-card-expand').first().click();
   await expect(page.locator('#modelOverlay')).toBeVisible();
   await expect(page.locator('#modalDesktopBtn')).toHaveAttribute('href', /desktop\/desktop\.html\?model=my-model/);
   await expect(page.locator('#modalSecondaryPane')).toBeHidden();
-  await page.locator('#modalSplitBtn').click();
-  await expect(page.locator('#modalSplitBtn')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#modalSecondaryPane')).toBeVisible();
-  await expect(page.locator('#modalSyncBtn')).toBeVisible();
-  await expect(page.locator('#modalCompareSelect')).toBeVisible();
-  await expect(page.locator('#modalSecondaryDownloadBtn')).toBeVisible();
-  await page.locator('#modalSyncBtn').click();
-  await expect(page.locator('#modalSyncBtn')).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('#modalSyncBtn').click();
-  await expect(page.locator('#modalSyncBtn')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#modalWipeHandle')).toBeHidden();
+  await expect(page.locator('#modalPrimaryLabel')).toBeHidden();
+  await expect(page.locator('#modalSecondaryLabel')).toBeHidden();
+  await expect(page.locator('#modalThermalLegend')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#modelOverlay')).toBeHidden();
-  await expect(page.locator('#modalSecondaryPane')).toBeHidden();
 
   await page.locator('.model-card').last().hover();
   await page.locator('.model-card-expand[aria-label="Expand Session 2 RGB + Thermal 3D"]').click();
   await expect(page.locator('#modelOverlay')).toBeVisible();
+  await expect(page.locator('#modalViewerStage')).toHaveClass(/is-overlay/);
   await expect(page.locator('#modalSecondaryPane')).toBeVisible();
+  await expect(page.locator('#modalWipeHandle')).toBeVisible();
+  await expect(page.locator('#modalWipeHandle')).toHaveAttribute('aria-valuenow', '50');
   await expect(page.locator('#modalPrimaryLabel')).toContainText('Optical RGB');
   await expect(page.locator('#modalSecondaryLabel')).toContainText('HT-203U Thermal');
   await expect(page.locator('#modalThermalLegend')).toBeVisible();
-  await expect(page.locator('#modalSecondaryDownloadBtn')).toHaveAttribute('href', /session2_16view_calibrated_thermal_only_mesh\.glb$/);
-  await page.locator('#modalSplitBtn').click();
-  await expect(page.locator('#modalSecondaryPane')).toBeHidden();
-  await expect(page.locator('#modalThermalLegend')).toBeHidden();
-  await page.locator('#modalSplitBtn').click();
-  await expect(page.locator('#modalSecondaryPane')).toBeVisible();
-  await expect(page.locator('#modalThermalLegend')).toBeVisible();
+
+  const stageBox = await page.locator('#modalViewerStage').boundingBox();
+  const handleBox = await page.locator('#modalWipeHandle').boundingBox();
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stageBox.x + stageBox.width * 0.25, handleBox.y + handleBox.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const newWipeVal = parseInt(await page.locator('#modalWipeHandle').getAttribute('aria-valuenow') || '50', 10);
+  expect(newWipeVal).toBeLessThan(35);
+
   await page.keyboard.press('Escape');
   await expect(page.locator('#modelOverlay')).toBeHidden();
+  await expect(page.locator('#modalViewerStage')).not.toHaveClass(/is-overlay/);
+  await expect(page.locator('#modalWipeHandle')).toBeHidden();
 
   expect(downloads404s).toEqual([]);
   expect(sameOrigin404s).toEqual([]);
@@ -560,6 +567,7 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
 });
 
 test('all 11 linked sub-repository GitHub Pages deployments (live)', async ({ page }) => {
+  test.setTimeout(180000);
   test.skip(!RUN_SUBREPOS, 'Skipped on local-only HTTP server unless BASE_URL=https://1kaiser.github.io');
   await stubHeavyWeights(page);
 

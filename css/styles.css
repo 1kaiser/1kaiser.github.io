@@ -243,11 +243,13 @@ body {
 }
 
 .modal-viewer-stage {
+  position: relative;
   display: flex;
   flex-direction: row;
   width: 100%;
   height: 100%;
   background: #ffffff;
+  --split-pct: 50%;
 }
 
 .modal-pane {
@@ -269,12 +271,120 @@ body {
   --poster-color: transparent;
 }
 
-.modal-split-divider {
-  flex: 0 0 2px;
-  width: 2px;
+.modal-viewer-stage.is-overlay .modal-pane-primary {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  background: rgba(15, 23, 42, 0.22);
-  z-index: 5;
+  z-index: 1;
+}
+
+.modal-viewer-stage.is-overlay .modal-pane-secondary {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  background: #ffffff;
+  clip-path: inset(0 0 0 var(--split-pct, 50%));
+  -webkit-clip-path: inset(0 0 0 var(--split-pct, 50%));
+}
+
+.modal-viewer-stage.is-overlay #modalSecondaryViewer {
+  pointer-events: none;
+}
+
+.modal-viewer-stage.is-overlay #modalSecondaryLoadingBadge {
+  left: 75%;
+  bottom: 112px;
+}
+
+.modal-viewer-stage.is-overlay #modalSecondaryLabel {
+  left: auto;
+  right: 14px;
+  bottom: 74px;
+}
+
+.modal-wipe-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split-pct, 50%);
+  transform: translateX(-50%);
+  width: 28px;
+  z-index: 1009;
+  cursor: ew-resize;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  outline: none;
+}
+
+.modal-wipe-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  background: #0f172a;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.88), 0 0 8px rgba(15, 23, 42, 0.32);
+  pointer-events: none;
+}
+
+.modal-wipe-knob {
+  position: relative;
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #ffffff;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.35);
+  transition: transform 120ms ease, background-color 120ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.modal-wipe-handle:hover .modal-wipe-knob,
+.modal-wipe-handle:focus-visible .modal-wipe-knob,
+.modal-wipe-handle.is-dragging .modal-wipe-knob {
+  transform: scale(1.08);
+  background: #1e293b;
+}
+
+.modal-wipe-handle:focus-visible .modal-wipe-knob {
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.7), 0 3px 12px rgba(15, 23, 42, 0.35);
+}
+
+.modal-wipe-pct {
+  position: relative;
+  z-index: 2;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-family: ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  pointer-events: none;
+}
+
+.modal-wipe-handle:hover .modal-wipe-pct,
+.modal-wipe-handle:focus-visible .modal-wipe-pct,
+.modal-wipe-handle.is-dragging .modal-wipe-pct {
+  opacity: 1;
 }
 
 .modal-pane-label {
@@ -369,7 +479,7 @@ body {
   z-index: 1010;
 }
 
-.modal-download-btn, .modal-deploy-btn, .modal-measure-btn, .modal-desktop-btn, .modal-potree-btn, .modal-split-btn, .modal-sync-btn {
+.modal-download-btn, .modal-deploy-btn, .modal-measure-btn, .modal-desktop-btn, .modal-potree-btn {
   background-color: #4CAF50;
   color: white;
   border: none;
@@ -381,26 +491,6 @@ body {
   font-weight: 500;
 }
 
-.modal-secondary-download-btn { background-color: #ea580c; }
-.modal-secondary-download-btn:hover { background-color: #c2410c; }
-.modal-split-btn { background-color: #4f46e5; }
-.modal-split-btn:hover { background-color: #4338ca; }
-.modal-split-btn.is-active { background-color: #3730a3; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
-.modal-sync-btn { background-color: #475569; }
-.modal-sync-btn:hover { background-color: #334155; }
-.modal-sync-btn.is-active { background-color: #059669; }
-.modal-sync-btn.is-active:hover { background-color: #047857; }
-.modal-compare-select {
-  background-color: #0f172a;
-  color: #f8fafc;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  max-width: 240px;
-  cursor: pointer;
-}
 .modal-deploy-btn { background-color: #2196F3; }
 .modal-desktop-btn { background-color: #0f172a; }
 .modal-desktop-btn:hover { background-color: #1e293b; }
@@ -409,7 +499,7 @@ body {
 
 .modal-loading-badge {
   position: absolute;
-  bottom: 52px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(15, 23, 42, 0.85);
@@ -423,15 +513,11 @@ body {
   white-space: nowrap;
 }
 
+.modal-viewer-stage.is-overlay .modal-loading-badge {
+  bottom: 52px;
+}
+
 @media (max-width: 767px) {
-  .modal-viewer-stage {
-    flex-direction: column;
-  }
-  .modal-split-divider {
-    flex: 0 0 2px;
-    width: 100%;
-    height: 2px;
-  }
   .modal-thermal-legend {
     min-width: 140px;
   }
