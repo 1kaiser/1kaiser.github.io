@@ -179,6 +179,102 @@ let isPairedModal = false;
 let splitPct = 50;
 let isSyncingCamera = false;
 let currentModalOpts = {};
+const mvInternalSyms = new WeakMap();
+const hookedRenderScenes = new WeakSet();
+
+function getMvInternals(mv) {
+  if (!mv) return null;
+  let syms = mvInternalSyms.get(mv);
+  if (!syms) {
+    const all = Object.getOwnPropertySymbols(mv);
+    syms = {
+      scene: all.find(s => s.description === 'scene') || null,
+      controls: all.find(s => s.description === 'controls') || null,
+      lastSpherical: all.find(s => s.description === 'lastSpherical') || null
+    };
+    mvInternalSyms.set(mv, syms);
+  }
+  const sc = syms.scene ? mv[syms.scene] : null;
+  const ctrl = syms.controls ? mv[syms.controls] : null;
+  if (!sc || !ctrl) return null;
+  return { sc, ctrl, lastSpherical: syms.lastSpherical };
+}
+
+function syncInternalCamera(fromMv, toMv) {
+  if (!isPairedModal || !fromMv || !toMv || fromMv === toMv) return false;
+  if (!fromMv.loaded || !toMv.loaded) return false;
+  const src = getMvInternals(fromMv);
+  const dst = getMvInternals(toMv);
+  if (!src || !dst) return false;
+
+  const { sc: scA, ctrl: ctrlA } = src;
+  const { sc: scB, ctrl: ctrlB } = dst;
+
+  if (ctrlA.spherical && ctrlB.spherical) {
+    ctrlB.spherical.copy(ctrlA.spherical);
+    if (ctrlB.goalSpherical) ctrlB.goalSpherical.copy(ctrlA.spherical);
+    if (dst.lastSpherical && toMv[dst.lastSpherical]?.copy) {
+      toMv[dst.lastSpherical].copy(
+        (src.lastSpherical && fromMv[src.lastSpherical]) ? fromMv[src.lastSpherical] : ctrlA.spherical
+      );
+    }
+  }
+  if (Number.isFinite(ctrlA.logFov)) {
+    ctrlB.logFov = ctrlA.logFov;
+    ctrlB.goalLogFov = ctrlA.logFov;
+  }
+  if (ctrlB.thetaDamper) ctrlB.thetaDamper.velocity = 0;
+  if (ctrlB.phiDamper) ctrlB.phiDamper.velocity = 0;
+  if (ctrlB.radiusDamper) ctrlB.radiusDamper.velocity = 0;
+  if (ctrlB.fovDamper) ctrlB.fovDamper.velocity = 0;
+  if (typeof ctrlB.moveCamera === 'function') ctrlB.moveCamera();
+
+  if (scA.target && scB.target) {
+    scB.target.position.copy(scA.target.position);
+    if (scB.goalTarget) scB.goalTarget.copy(scA.target.position);
+    if (scB.targetDamperX) scB.targetDamperX.velocity = 0;
+    if (scB.targetDamperY) scB.targetDamperY.velocity = 0;
+    if (scB.targetDamperZ) scB.targetDamperZ.velocity = 0;
+    scB.target.updateMatrixWorld(true);
+  }
+
+  if (scA.camera && scB.camera) {
+    scB.camera.position.copy(scA.camera.position);
+    scB.camera.quaternion.copy(scA.camera.quaternion);
+    const projDirty =
+      scB.camera.fov !== scA.camera.fov ||
+      scB.camera.near !== scA.camera.near ||
+      scB.camera.far !== scA.camera.far ||
+      scB.camera.zoom !== scA.camera.zoom;
+    scB.camera.fov = scA.camera.fov;
+    scB.camera.near = scA.camera.near;
+    scB.camera.far = scA.camera.far;
+    scB.camera.zoom = scA.camera.zoom;
+    if (projDirty) scB.camera.updateProjectionMatrix();
+    scB.camera.updateMatrixWorld(true);
+  }
+
+  if (typeof scB.queueRender === 'function') scB.queueRender();
+  else scB.isDirty = true;
+  return true;
+}
+
+function ensureRenderSyncHooks() {
+  if (!modalViewer || !modalSecondaryViewer) return;
+  const src = getMvInternals(modalViewer);
+  const dst = getMvInternals(modalSecondaryViewer);
+  [src?.sc, dst?.sc].forEach((sc) => {
+    if (!sc || hookedRenderScenes.has(sc)) return;
+    hookedRenderScenes.add(sc);
+    const orig = sc.onBeforeRender;
+    sc.onBeforeRender = function (...args) {
+      if (isPairedModal && modalViewer.loaded && modalSecondaryViewer.loaded) {
+        syncInternalCamera(modalViewer, modalSecondaryViewer);
+      }
+      if (typeof orig === 'function') return orig.apply(this, args);
+    };
+  });
+}
 
 function resolveModalAssetUrl(assetPath) {
   if (!assetPath) return '';
@@ -226,17 +322,19 @@ function syncCamera(fromMv, toMv) {
   if (!isPairedModal || isSyncingCamera) return;
   if (!fromMv || !toMv || fromMv === toMv) return;
   if (!fromMv.loaded || !toMv.loaded) return;
-  if (typeof fromMv.getCameraOrbit !== 'function' || typeof toMv.jumpCameraToGoal !== 'function') return;
-
-  const orbit = fromMv.getCameraOrbit();
-  const target = typeof fromMv.getCameraTarget === 'function' ? fromMv.getCameraTarget() : null;
-  const fov = typeof fromMv.getFieldOfView === 'function' ? fromMv.getFieldOfView() : null;
-  if (!orbit || !Number.isFinite(orbit.theta) || !Number.isFinite(orbit.phi) || !Number.isFinite(orbit.radius)) {
-    return;
-  }
 
   isSyncingCamera = true;
   try {
+    if (syncInternalCamera(fromMv, toMv)) return;
+    if (typeof fromMv.getCameraOrbit !== 'function' || typeof toMv.jumpCameraToGoal !== 'function') return;
+
+    const orbit = fromMv.getCameraOrbit();
+    const target = typeof fromMv.getCameraTarget === 'function' ? fromMv.getCameraTarget() : null;
+    const fov = typeof fromMv.getFieldOfView === 'function' ? fromMv.getFieldOfView() : null;
+    if (!orbit || !Number.isFinite(orbit.theta) || !Number.isFinite(orbit.phi) || !Number.isFinite(orbit.radius)) {
+      return;
+    }
+
     toMv.interpolationDecay = 0;
     toMv.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad ${orbit.radius}m`;
     if (target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z)) {
@@ -274,6 +372,7 @@ if (modalViewer) {
   });
   modalViewer.addEventListener('load', () => {
     if (modalLoadingBadge) modalLoadingBadge.hidden = true;
+    ensureRenderSyncHooks();
     if (currentModalOpts.cameraOrbit || currentModalOpts.cameraTarget) {
       if (typeof modalViewer.jumpCameraToGoal === 'function') modalViewer.jumpCameraToGoal();
     }
@@ -289,6 +388,7 @@ if (modalViewer) {
 if (modalSecondaryViewer) {
   modalSecondaryViewer.addEventListener('load', () => {
     if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = true;
+    ensureRenderSyncHooks();
     if (typeof modalSecondaryViewer.jumpCameraToGoal === 'function') modalSecondaryViewer.jumpCameraToGoal();
     if (isPairedModal && modalViewer && modalViewer.loaded) {
       syncCamera(modalViewer, modalSecondaryViewer);
