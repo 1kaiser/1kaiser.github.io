@@ -119,6 +119,23 @@ body {
   background: rgba(37, 84, 209, 0.75);
 }
 
+.model-card-pair-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .model-card-expand {
   position: absolute;
   top: 8px;
@@ -221,10 +238,106 @@ body {
   position: relative;
 }
 
-.modal model-viewer {
+.modal [hidden] {
+  display: none !important;
+}
+
+.modal-viewer-stage {
+  display: flex;
+  flex-direction: row;
   width: 100%;
   height: 100%;
+  background: #ffffff;
+}
+
+.modal-pane {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.modal-pane model-viewer {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: relative;
+  background-color: #ffffff;
+  --poster-color: transparent;
+}
+
+.modal-split-divider {
+  flex: 0 0 2px;
+  width: 2px;
+  height: 100%;
+  background: rgba(15, 23, 42, 0.22);
+  z-index: 5;
+}
+
+.modal-pane-label {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 1008;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  border-left: 3px solid #38bdf8;
+  font-family: ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-pane-label-thermal {
+  border-left-color: #fb923c;
+}
+
+.modal-thermal-legend {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 1008;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 170px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-family: ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.modal-thermal-legend-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(90deg, #000004 0%, #420a68 20%, #932667 42%, #dd513a 64%, #fca50a 84%, #fcffa4 100%);
+}
+
+.modal-thermal-legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.modal-thermal-legend-note {
+  color: #cbd5e1;
+  font-size: 9px;
+  white-space: nowrap;
 }
 
 .close-button {
@@ -256,7 +369,7 @@ body {
   z-index: 1010;
 }
 
-.modal-download-btn, .modal-deploy-btn, .modal-measure-btn, .modal-desktop-btn, .modal-potree-btn {
+.modal-download-btn, .modal-deploy-btn, .modal-measure-btn, .modal-desktop-btn, .modal-potree-btn, .modal-split-btn, .modal-sync-btn {
   background-color: #4CAF50;
   color: white;
   border: none;
@@ -268,6 +381,26 @@ body {
   font-weight: 500;
 }
 
+.modal-secondary-download-btn { background-color: #ea580c; }
+.modal-secondary-download-btn:hover { background-color: #c2410c; }
+.modal-split-btn { background-color: #4f46e5; }
+.modal-split-btn:hover { background-color: #4338ca; }
+.modal-split-btn.is-active { background-color: #3730a3; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+.modal-sync-btn { background-color: #475569; }
+.modal-sync-btn:hover { background-color: #334155; }
+.modal-sync-btn.is-active { background-color: #059669; }
+.modal-sync-btn.is-active:hover { background-color: #047857; }
+.modal-compare-select {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  max-width: 240px;
+  cursor: pointer;
+}
 .modal-deploy-btn { background-color: #2196F3; }
 .modal-desktop-btn { background-color: #0f172a; }
 .modal-desktop-btn:hover { background-color: #1e293b; }
@@ -276,7 +409,7 @@ body {
 
 .modal-loading-badge {
   position: absolute;
-  bottom: 20px;
+  bottom: 52px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(15, 23, 42, 0.85);
@@ -287,6 +420,21 @@ body {
   font-weight: 600;
   z-index: 1010;
   pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .modal-viewer-stage {
+    flex-direction: column;
+  }
+  .modal-split-divider {
+    flex: 0 0 2px;
+    width: 100%;
+    height: 2px;
+  }
+  .modal-thermal-legend {
+    min-width: 140px;
+  }
 }
 
 .modal-download-btn:hover {

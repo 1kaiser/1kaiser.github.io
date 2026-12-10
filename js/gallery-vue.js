@@ -58,7 +58,16 @@ const GalleryApp = {
       if (window.openModelModal) {
         window.openModelModal(this.getModelUrl(model), model.title, true, {
           poster: this.getPosterUrl(model),
-          modelId: model.id || model.title
+          modelId: model.id || model.title,
+          secondaryUrl: model.secondaryUrl ? this.getModelUrl({ url: model.secondaryUrl }) : '',
+          primaryLabel: model.primaryLabel || model.title,
+          secondaryLabel: model.secondaryLabel || '',
+          primaryDownloadName: model.primaryDownloadName || '',
+          secondaryDownloadName: model.secondaryDownloadName || '',
+          defaultViewMode: model.defaultViewMode || 'single',
+          cameraOrbit: model.cameraOrbit || '',
+          cameraTarget: model.cameraTarget || '',
+          thermalLegend: model.thermalLegend || null
         });
       }
     },
@@ -141,6 +150,7 @@ const GalleryApp = {
         <div v-if="!loaded[i]" class="model-card-tap-hint" :class="{ 'is-loading': loading[i] }">
           {{ loading[i] ? 'Loading…' : 'Tap to load' }}
         </div>
+        <div v-if="card.model.secondaryUrl" class="model-card-pair-badge">RGB | Thermal</div>
         <button
           type="button"
           class="model-card-expand"

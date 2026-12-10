@@ -96,6 +96,28 @@ window.modelsConfig = [
     title: "chicken biryani",
     description: "chicken biryani with eggs and potatoes",
     alt: "chicken biryani with eggs and potatoes"
+  },
+  {
+    id: "session2-thermal-3d",
+    url: "https://huggingface.co/datasets/1kaiser/models/resolve/main/session2_16view_calibrated_rgb.glb",
+    secondaryUrl: "https://huggingface.co/datasets/1kaiser/models/resolve/main/session2_16view_calibrated_thermal_only_mesh.glb",
+    primaryLabel: "Optical RGB · 1.22M tris",
+    secondaryLabel: "HT-203U Thermal · 1.04M tris (16.9–53.6 °C)",
+    primaryDownloadName: "session2_16view_calibrated_rgb.glb",
+    secondaryDownloadName: "session2_16view_calibrated_thermal_only_mesh.glb",
+    defaultViewMode: "split",
+    cameraOrbit: "-35deg 68deg 32m",
+    cameraTarget: "2.5m 1.4m -3.5m",
+    thermalLegend: {
+      min: "32.6 °C",
+      mid: "39.2 °C",
+      max: "45.9 °C",
+      note: "HT-203U P2–P98 LUT (16.9–53.6 °C · 0% grey)"
+    },
+    poster: "./models/session2_16view_thermal_pair.webp",
+    title: "Session 2 RGB + Thermal 3D",
+    description: "16-view LoopViM + MoGe-3 optical RGB & HT-203U thermal meshes (side-by-side)",
+    alt: "Session 2 16-view calibrated optical RGB and HT-203U thermal 3D meshes"
   }
 ];
 

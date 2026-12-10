@@ -159,20 +159,367 @@ if (galleryDisplay) {
 const modalLoadingBadge = document.getElementById('modalLoadingBadge');
 const modalDesktopBtn = document.getElementById('modalDesktopBtn');
 const modalPotreeBtn = document.getElementById('modalPotreeBtn');
-let modalLoadSeq = 0;
+const modalViewerStage = document.getElementById('modalViewerStage');
+const modalSecondaryPane = document.getElementById('modalSecondaryPane');
+const modalSecondaryViewer = document.getElementById('modalSecondaryViewer');
+const modalSplitDivider = document.getElementById('modalSplitDivider');
+const modalSplitBtn = document.getElementById('modalSplitBtn');
+const modalSyncBtn = document.getElementById('modalSyncBtn');
+const modalCompareSelect = document.getElementById('modalCompareSelect');
+const modalPrimaryLabel = document.getElementById('modalPrimaryLabel');
+const modalSecondaryLabel = document.getElementById('modalSecondaryLabel');
+const modalSecondaryLoadingBadge = document.getElementById('modalSecondaryLoadingBadge');
+const modalSecondaryDownloadBtn = document.getElementById('modalSecondaryDownloadBtn');
+const modalThermalLegend = document.getElementById('modalThermalLegend');
+const modalThermalMin = document.getElementById('modalThermalMin');
+const modalThermalMid = document.getElementById('modalThermalMid');
+const modalThermalMax = document.getElementById('modalThermalMax');
+const modalThermalNote = document.getElementById('modalThermalNote');
 
-if (modalViewer && modalLoadingBadge) {
-  modalViewer.addEventListener('load', () => { modalLoadingBadge.hidden = true; });
-  modalViewer.addEventListener('error', () => { modalLoadingBadge.hidden = true; });
+let modalLoadSeq = 0;
+let modalSecondaryLoadSeq = 0;
+let splitMode = false;
+let syncCameraEnabled = true;
+let activeLeadViewer = modalViewer;
+let isSyncingCamera = false;
+let currentModalOpts = {};
+let activeCompareEntry = null;
+let compareOptionMap = new Map();
+
+function resolveModalAssetUrl(assetPath) {
+  if (!assetPath) return '';
+  if (/^(https?:|blob:|data:)/i.test(assetPath)) return assetPath;
+  return assetPath.startsWith('./') ? assetPath.slice(2) : assetPath;
+}
+
+function fetchBlobUrlCached(url) {
+  return window.ModelCache
+    ? window.ModelCache.getBlobUrl(url, true)
+    : caches.open('models-cache').then(cache =>
+        cache.match(url).then(cached =>
+          cached ? cached.blob() : fetch(url).then(r => cache.put(url, r.clone()).then(() => r.blob()))
+        ).then(blob => URL.createObjectURL(blob))
+      ).catch(() => url);
+}
+
+function updateThermalLegend(legend) {
+  if (!modalThermalLegend) return;
+  const shouldShow = !!(splitMode && legend);
+  modalThermalLegend.hidden = !shouldShow;
+  if (!shouldShow) return;
+  if (modalThermalMin) modalThermalMin.textContent = legend.min || '32.6 °C';
+  if (modalThermalMid) modalThermalMid.textContent = legend.mid || '39.2 °C';
+  if (modalThermalMax) modalThermalMax.textContent = legend.max || '45.9 °C';
+  if (modalThermalNote) modalThermalNote.textContent = legend.note || '';
+}
+
+function syncCamera(fromMv, toMv) {
+  if (!splitMode || !syncCameraEnabled || isSyncingCamera) return;
+  if (!fromMv || !toMv || fromMv === toMv) return;
+  if (!fromMv.loaded || !toMv.loaded) return;
+  if (typeof fromMv.getCameraOrbit !== 'function' || typeof toMv.jumpCameraToGoal !== 'function') return;
+
+  const orbit = fromMv.getCameraOrbit();
+  const target = typeof fromMv.getCameraTarget === 'function' ? fromMv.getCameraTarget() : null;
+  const fov = typeof fromMv.getFieldOfView === 'function' ? fromMv.getFieldOfView() : null;
+  if (!orbit || !Number.isFinite(orbit.theta) || !Number.isFinite(orbit.phi) || !Number.isFinite(orbit.radius)) {
+    return;
+  }
+
+  const sameFrame = !!(activeCompareEntry && activeCompareEntry.sameFrame);
+  const toOrbit = sameFrame ? null : (typeof toMv.getCameraOrbit === 'function' ? toMv.getCameraOrbit() : null);
+  const targetRadius = sameFrame
+    ? orbit.radius
+    : (toOrbit && Number.isFinite(toOrbit.radius) ? toOrbit.radius : orbit.radius);
+
+  isSyncingCamera = true;
+  try {
+    toMv.interpolationDecay = 0;
+    toMv.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad ${targetRadius}m`;
+    if (sameFrame && target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z)) {
+      toMv.cameraTarget = `${target.x}m ${target.y}m ${target.z}m`;
+    }
+    if (fov !== null && Number.isFinite(fov)) {
+      toMv.fieldOfView = `${fov}deg`;
+    }
+    toMv.jumpCameraToGoal();
+  } finally {
+    isSyncingCamera = false;
+  }
+}
+
+function buildCompareOptions(opts = {}) {
+  const entries = [];
+  if (opts.secondaryUrl) {
+    entries.push({
+      value: '__paired__',
+      label: opts.secondaryLabel || 'Paired Comparison Mesh',
+      url: resolveModalAssetUrl(opts.secondaryUrl),
+      poster: resolveModalAssetUrl(opts.poster),
+      downloadName: opts.secondaryDownloadName || ((opts.modelId || 'comparison') + '_secondary.glb'),
+      sameFrame: true,
+      thermalLegend: opts.thermalLegend || null,
+      cameraOrbit: opts.cameraOrbit || '',
+      cameraTarget: opts.cameraTarget || ''
+    });
+  }
+
+  (window.modelsConfig || []).forEach((m, idx) => {
+    const slug = m.id || String(idx);
+    entries.push({
+      value: 'model:' + slug,
+      label: (m.title || slug) + (m.primaryLabel ? ' (' + m.primaryLabel + ')' : ''),
+      url: resolveModalAssetUrl(m.url),
+      poster: resolveModalAssetUrl(m.poster),
+      downloadName: m.primaryDownloadName || ((m.title || slug) + '.glb'),
+      sameFrame: !!(opts.modelId && slug === opts.modelId),
+      thermalLegend: null,
+      cameraOrbit: m.cameraOrbit || '',
+      cameraTarget: m.cameraTarget || ''
+    });
+    if (m.secondaryUrl) {
+      entries.push({
+        value: 'model-sec:' + slug,
+        label: (m.title || slug) + ' — ' + (m.secondaryLabel || 'Secondary'),
+        url: resolveModalAssetUrl(m.secondaryUrl),
+        poster: resolveModalAssetUrl(m.poster),
+        downloadName: m.secondaryDownloadName || (slug + '_secondary.glb'),
+        sameFrame: !!(opts.modelId && slug === opts.modelId),
+        thermalLegend: m.thermalLegend || null,
+        cameraOrbit: m.cameraOrbit || '',
+        cameraTarget: m.cameraTarget || ''
+      });
+    }
+  });
+
+  (window.PI3X_SCANS || []).forEach((s) => {
+    const url = s.glbUrl || ((window.PI3X_HF_BASE || '') + s.file + '_pi3x.glb');
+    entries.push({
+      value: 'scan:' + s.dir,
+      label: s.label || (s.file + '_pi3x.glb'),
+      url: url,
+      poster: resolveModalAssetUrl(s.poster),
+      downloadName: s.file + '_pi3x.glb',
+      sameFrame: false,
+      thermalLegend: null,
+      cameraOrbit: '',
+      cameraTarget: ''
+    });
+  });
+
+  compareOptionMap = new Map();
+  if (modalCompareSelect) {
+    modalCompareSelect.innerHTML = '';
+    entries.forEach((entry) => {
+      compareOptionMap.set(entry.value, entry);
+      const optEl = document.createElement('option');
+      optEl.value = entry.value;
+      optEl.textContent = entry.label;
+      modalCompareSelect.appendChild(optEl);
+    });
+  }
+  return entries;
+}
+
+function loadSecondaryModel(entry) {
+  if (!modalSecondaryViewer || !entry) return;
+  const reqSeq = ++modalSecondaryLoadSeq;
+  activeCompareEntry = entry;
+
+  modalSecondaryViewer.src = '';
+  if (entry.poster) modalSecondaryViewer.setAttribute('poster', entry.poster);
+  else modalSecondaryViewer.removeAttribute('poster');
+  modalSecondaryViewer.setAttribute('alt', entry.label || 'Comparison 3D model');
+  modalSecondaryViewer.removeAttribute('auto-rotate');
+
+  if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = false;
+
+  if (modalSecondaryLabel) {
+    modalSecondaryLabel.textContent = entry.label || 'Comparison View';
+    modalSecondaryLabel.hidden = !splitMode;
+  }
+  if (modalSecondaryDownloadBtn) {
+    modalSecondaryDownloadBtn.href = entry.url;
+    modalSecondaryDownloadBtn.setAttribute('download', entry.downloadName || 'comparison.glb');
+    modalSecondaryDownloadBtn.textContent = entry.thermalLegend ? 'Download Thermal' : 'Download Right';
+    modalSecondaryDownloadBtn.hidden = !splitMode;
+  }
+  updateThermalLegend(entry.thermalLegend || null);
+
+  if (currentModalOpts.cameraOrbit) {
+    modalSecondaryViewer.setAttribute('camera-orbit', currentModalOpts.cameraOrbit);
+  } else {
+    modalSecondaryViewer.setAttribute('camera-orbit', '0deg 75deg 105%');
+  }
+  if (currentModalOpts.cameraTarget) {
+    modalSecondaryViewer.setAttribute('camera-target', currentModalOpts.cameraTarget);
+  } else {
+    modalSecondaryViewer.setAttribute('camera-target', 'auto auto auto');
+  }
+
+  fetchBlobUrlCached(entry.url).then(resolvedUrl => {
+    if (reqSeq !== modalSecondaryLoadSeq || !splitMode) return;
+    modalSecondaryViewer.setAttribute('src', resolvedUrl);
+  });
+}
+
+function updateSplitUiVisibility() {
+  if (modalViewerStage) modalViewerStage.classList.toggle('is-split', splitMode);
+  if (modalSecondaryPane) modalSecondaryPane.hidden = !splitMode;
+  if (modalSplitDivider) modalSplitDivider.hidden = !splitMode;
+  if (modalSyncBtn) {
+    modalSyncBtn.hidden = !splitMode;
+    modalSyncBtn.classList.toggle('is-active', syncCameraEnabled);
+    modalSyncBtn.setAttribute('aria-pressed', syncCameraEnabled ? 'true' : 'false');
+  }
+  if (modalCompareSelect) modalCompareSelect.hidden = !splitMode;
+  if (modalPrimaryLabel) {
+    modalPrimaryLabel.textContent = currentModalOpts.primaryLabel || window.currentModelTitle || 'Primary View';
+    modalPrimaryLabel.hidden = !splitMode;
+  }
+  if (modalSecondaryLabel) modalSecondaryLabel.hidden = !splitMode;
+  if (modalSecondaryDownloadBtn) modalSecondaryDownloadBtn.hidden = !splitMode || !activeCompareEntry;
+  if (modalSplitBtn) {
+    modalSplitBtn.classList.toggle('is-active', splitMode);
+    modalSplitBtn.setAttribute('aria-pressed', splitMode ? 'true' : 'false');
+  }
+  if (modalDownloadBtn) {
+    modalDownloadBtn.textContent = (splitMode && currentModalOpts.secondaryUrl && activeCompareEntry?.thermalLegend)
+      ? 'Download RGB'
+      : 'Download';
+  }
+  updateThermalLegend(activeCompareEntry ? activeCompareEntry.thermalLegend : null);
+}
+
+function setSplitMode(enabled, initialEntry) {
+  splitMode = !!enabled;
+  if (!splitMode) {
+    modalSecondaryLoadSeq++;
+    activeCompareEntry = null;
+    if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = true;
+    if (modalSecondaryViewer) modalSecondaryViewer.src = '';
+    updateSplitUiVisibility();
+    return;
+  }
+
+  updateSplitUiVisibility();
+
+  if (modalViewer) modalViewer.removeAttribute('auto-rotate');
+  if (modalSecondaryViewer) modalSecondaryViewer.removeAttribute('auto-rotate');
+
+  let entry = initialEntry || null;
+  if (!entry) {
+    if (compareOptionMap.has('__paired__')) {
+      entry = compareOptionMap.get('__paired__');
+    } else {
+      const vals = Array.from(compareOptionMap.values());
+      const curResolved = resolveModalAssetUrl(window.currentModelSrc);
+      entry = vals.find(e => e.url !== curResolved && !/^https?:/i.test(e.url))
+        || vals.find(e => e.url !== curResolved)
+        || vals[0]
+        || null;
+    }
+  }
+  if (entry) {
+    if (modalCompareSelect) modalCompareSelect.value = entry.value;
+    loadSecondaryModel(entry);
+    updateSplitUiVisibility();
+  }
+}
+
+function bindViewerSync(mv, otherMv) {
+  if (!mv) return;
+  const markLead = (isUserInput) => {
+    activeLeadViewer = mv;
+    mv.interpolationDecay = 50;
+    if (otherMv) otherMv.interpolationDecay = 0;
+    if (isUserInput && modalViewer) {
+      modalViewer.removeAttribute('auto-rotate');
+    }
+  };
+  mv.addEventListener('pointerdown', () => markLead(true), { capture: true, passive: true });
+  mv.addEventListener('wheel', () => markLead(true), { capture: true, passive: true });
+  mv.addEventListener('touchstart', () => markLead(true), { capture: true, passive: true });
+  mv.addEventListener('keydown', () => markLead(true), { capture: true, passive: true });
+  mv.addEventListener('camera-change', (ev) => {
+    if (!splitMode || !syncCameraEnabled || isSyncingCamera) return;
+    if (mv === activeLeadViewer || (ev && ev.detail && ev.detail.source === 'user-interaction' && mv === modalViewer)) {
+      syncCamera(mv, otherMv);
+    }
+  });
+}
+
+if (modalViewer && modalSecondaryViewer) {
+  bindViewerSync(modalViewer, modalSecondaryViewer);
+  bindViewerSync(modalSecondaryViewer, modalViewer);
+}
+
+if (modalViewer) {
+  modalViewer.addEventListener('load', () => {
+    if (modalLoadingBadge) modalLoadingBadge.hidden = true;
+    if (currentModalOpts.cameraOrbit || currentModalOpts.cameraTarget) {
+      if (typeof modalViewer.jumpCameraToGoal === 'function') modalViewer.jumpCameraToGoal();
+    }
+    if (splitMode && syncCameraEnabled && modalSecondaryViewer && modalSecondaryViewer.loaded) {
+      syncCamera(modalViewer, modalSecondaryViewer);
+    }
+  });
+  modalViewer.addEventListener('error', () => {
+    if (modalLoadingBadge) modalLoadingBadge.hidden = true;
+  });
+}
+
+if (modalSecondaryViewer) {
+  modalSecondaryViewer.addEventListener('load', () => {
+    if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = true;
+    if (typeof modalSecondaryViewer.jumpCameraToGoal === 'function') modalSecondaryViewer.jumpCameraToGoal();
+    if (splitMode && syncCameraEnabled && modalViewer && modalViewer.loaded) {
+      syncCamera(modalViewer, modalSecondaryViewer);
+    }
+  });
+  modalSecondaryViewer.addEventListener('error', () => {
+    if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = true;
+  });
+}
+
+if (modalSplitBtn) {
+  modalSplitBtn.addEventListener('click', () => {
+    setSplitMode(!splitMode);
+  });
+}
+
+if (modalSyncBtn) {
+  modalSyncBtn.addEventListener('click', () => {
+    syncCameraEnabled = !syncCameraEnabled;
+    updateSplitUiVisibility();
+    if (syncCameraEnabled && splitMode && modalViewer && modalSecondaryViewer) {
+      const lead = activeLeadViewer === modalSecondaryViewer ? modalSecondaryViewer : modalViewer;
+      const follower = lead === modalViewer ? modalSecondaryViewer : modalViewer;
+      syncCamera(lead, follower);
+    }
+  });
+}
+
+if (modalCompareSelect) {
+  modalCompareSelect.addEventListener('change', () => {
+    const entry = compareOptionMap.get(modalCompareSelect.value);
+    if (entry && splitMode) {
+      loadSecondaryModel(entry);
+      updateSplitUiVisibility();
+    }
+  });
 }
 
 const openModalWithModel = (modelUrl, modelTitle, autoRotate, opts = {}) => {
   const reqSeq = ++modalLoadSeq;
+  currentModalOpts = Object.assign({}, opts, { title: modelTitle });
   window.currentModelTitle = modelTitle;
   window.currentModelSrc = modelUrl;
+  activeLeadViewer = modalViewer;
+  syncCameraEnabled = true;
 
   modalDownloadBtn.href = modelUrl;
-  modalDownloadBtn.setAttribute('download', modelTitle + '.glb');
+  modalDownloadBtn.setAttribute('download', opts.primaryDownloadName || (modelTitle + '.glb'));
 
   if (modalDesktopBtn) {
     if (opts.scanDir) {
@@ -201,28 +548,38 @@ const openModalWithModel = (modelUrl, modelTitle, autoRotate, opts = {}) => {
     }
   }
 
+  const startsSplit = !!(opts.secondaryUrl && opts.defaultViewMode !== 'single');
+  const shadowVal = String(opts.shadowIntensity ?? (opts.secondaryUrl ? '0' : '1'));
+
   if (modalViewer) {
     modalViewer.src = '';
     if (opts.poster) modalViewer.setAttribute('poster', opts.poster);
     else modalViewer.removeAttribute('poster');
     if (modalLoadingBadge) modalLoadingBadge.hidden = false;
-    modalViewer.cameraOrbit = '0deg 75deg 105%';
+    modalViewer.setAttribute('shadow-intensity', shadowVal);
+    modalViewer.interpolationDecay = 50;
+    modalViewer.setAttribute('camera-orbit', opts.cameraOrbit || '0deg 75deg 105%');
+    modalViewer.setAttribute('camera-target', opts.cameraTarget || 'auto auto auto');
+    if (typeof modalViewer.jumpCameraToGoal === 'function') modalViewer.jumpCameraToGoal();
     modalViewer.setAttribute('alt', modelTitle);
-    if (autoRotate) modalViewer.setAttribute('auto-rotate', '');
+    if (autoRotate && !startsSplit) modalViewer.setAttribute('auto-rotate', '');
     else modalViewer.removeAttribute('auto-rotate');
 
-    const loadPromise = window.ModelCache
-      ? window.ModelCache.getBlobUrl(modelUrl, true)
-      : caches.open('models-cache').then(cache =>
-          cache.match(modelUrl).then(cached =>
-            cached ? cached.blob() : fetch(modelUrl).then(r => cache.put(modelUrl, r.clone()).then(() => r.blob()))
-          ).then(blob => URL.createObjectURL(blob))
-        ).catch(() => modelUrl);
-
-    loadPromise.then(resolvedUrl => {
+    fetchBlobUrlCached(modelUrl).then(resolvedUrl => {
       if (reqSeq !== modalLoadSeq) return;
       modalViewer.setAttribute('src', resolvedUrl);
     });
+  }
+  if (modalSecondaryViewer) {
+    modalSecondaryViewer.setAttribute('shadow-intensity', shadowVal);
+    modalSecondaryViewer.interpolationDecay = 0;
+  }
+
+  buildCompareOptions(currentModalOpts);
+  if (startsSplit) {
+    setSplitMode(true);
+  } else {
+    setSplitMode(false);
   }
 
   if (overlay) {
@@ -231,21 +588,85 @@ const openModalWithModel = (modelUrl, modelTitle, autoRotate, opts = {}) => {
   }
 };
 window.openModelModal = openModalWithModel;
+window.ModelModalSplit = {
+  setSplitMode,
+  setSyncCamera(enabled) {
+    syncCameraEnabled = !!enabled;
+    updateSplitUiVisibility();
+  },
+  syncNow(direction = 'primary-to-secondary') {
+    if (direction === 'secondary-to-primary') {
+      syncCamera(modalSecondaryViewer, modalViewer);
+    } else {
+      syncCamera(modalViewer, modalSecondaryViewer);
+    }
+  },
+  getState() {
+    return {
+      splitMode,
+      syncCameraEnabled,
+      activeLead: activeLeadViewer === modalSecondaryViewer ? 'secondary' : 'primary',
+      primaryLoaded: !!(modalViewer && modalViewer.loaded),
+      secondaryLoaded: !!(modalSecondaryViewer && modalSecondaryViewer.loaded),
+      compareValue: modalCompareSelect ? modalCompareSelect.value : '',
+      sameFrame: !!(activeCompareEntry && activeCompareEntry.sameFrame)
+    };
+  }
+};
 
 function closeModelModal() {
   modalLoadSeq++;
+  modalSecondaryLoadSeq++;
+  setSplitMode(false);
   if (overlay) overlay.style.display = 'none';
   document.body.style.overflow = 'auto';
   if (modalLoadingBadge) modalLoadingBadge.hidden = true;
+  if (modalSecondaryLoadingBadge) modalSecondaryLoadingBadge.hidden = true;
   if (modalViewer) {
     modalViewer.src = '';
+  }
+  if (modalSecondaryViewer) {
+    modalSecondaryViewer.src = '';
   }
   if (modalViewer && window.ModelMeasure) {
     window.ModelMeasure.detach(modalViewer);
   }
+  if (modalSecondaryViewer && window.ModelMeasure) {
+    window.ModelMeasure.detach(modalSecondaryViewer);
+  }
   const measureBtn = document.getElementById('modalMeasureBtn');
   if (measureBtn) measureBtn.classList.remove('is-active');
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const reqModel = params.get('model');
+  if (!reqModel || !Array.isArray(window.modelsConfig)) return;
+  const q = reqModel.trim().toLowerCase();
+  const match = window.modelsConfig.find((m, idx) =>
+    (m.id && m.id.toLowerCase() === q) ||
+    (m.title && m.title.toLowerCase() === q) ||
+    String(idx) === q
+  );
+  if (!match) return;
+  const viewParam = params.get('view');
+  const defaultViewMode = viewParam === 'single'
+    ? 'single'
+    : (viewParam === 'split' ? 'split' : (match.defaultViewMode || 'single'));
+  openModalWithModel(resolveModalAssetUrl(match.url), match.title, true, {
+    poster: resolveModalAssetUrl(match.poster),
+    modelId: match.id || match.title,
+    secondaryUrl: match.secondaryUrl ? resolveModalAssetUrl(match.secondaryUrl) : '',
+    primaryLabel: match.primaryLabel || match.title,
+    secondaryLabel: match.secondaryLabel || '',
+    primaryDownloadName: match.primaryDownloadName || '',
+    secondaryDownloadName: match.secondaryDownloadName || '',
+    defaultViewMode,
+    cameraOrbit: match.cameraOrbit || '',
+    cameraTarget: match.cameraTarget || '',
+    thermalLegend: match.thermalLegend || null
+  });
+});
 
 // Close button functionality for modal
 if (closeButton) {

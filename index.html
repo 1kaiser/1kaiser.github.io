@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
   
   <!-- Security meta tags -->
   <meta name="referrer" content="no-referrer">
@@ -107,20 +108,56 @@
   </div>
   <!-- ==================== END SOUNDCLOUD INTEGRATION ==================== -->
 
-  <!-- Modal overlay for enlarged model view -->
+  <!-- Modal overlay for enlarged model view (supports single or synchronized side-by-side comparison) -->
   <div class="overlay" id="modelOverlay">
     <div class="modal">
-      <button class="close-button" id="closeButton">×</button>
-      <model-viewer
-        id="modalModelViewer"
-        camera-controls
-        shadow-intensity="1"
-        ar
-        ar-modes="webxr scene-viewer quick-look">
-      </model-viewer>
-      <div id="modalLoadingBadge" class="modal-loading-badge" hidden>Loading 3D model…</div>
+      <button class="close-button" id="closeButton" aria-label="Close modal">×</button>
+      <div id="modalViewerStage" class="modal-viewer-stage">
+        <div id="modalPrimaryPane" class="modal-pane modal-pane-primary">
+          <model-viewer
+            id="modalModelViewer"
+            camera-controls
+            interaction-prompt="none"
+            shadow-intensity="1"
+            ar
+            ar-modes="webxr scene-viewer quick-look">
+          </model-viewer>
+          <div id="modalPrimaryLabel" class="modal-pane-label" hidden></div>
+          <div id="modalLoadingBadge" class="modal-loading-badge" hidden>Loading 3D model…</div>
+        </div>
+        <div id="modalSplitDivider" class="modal-split-divider" hidden></div>
+        <div id="modalSecondaryPane" class="modal-pane modal-pane-secondary" hidden>
+          <model-viewer
+            id="modalSecondaryViewer"
+            camera-controls
+            interaction-prompt="none"
+            shadow-intensity="1"
+            ar
+            ar-modes="webxr scene-viewer quick-look">
+          </model-viewer>
+          <div id="modalSecondaryLabel" class="modal-pane-label modal-pane-label-thermal" hidden></div>
+          <div id="modalThermalLegend" class="modal-thermal-legend" hidden>
+            <div class="modal-thermal-legend-bar"></div>
+            <div class="modal-thermal-legend-ticks">
+              <span id="modalThermalMin">32.6 °C</span>
+              <span id="modalThermalMid">39.2 °C</span>
+              <span id="modalThermalMax">45.9 °C</span>
+            </div>
+            <div id="modalThermalNote" class="modal-thermal-legend-note"></div>
+          </div>
+          <div id="modalSecondaryLoadingBadge" class="modal-loading-badge" hidden>Loading comparison model…</div>
+        </div>
+      </div>
       <div class="modal-button-container">
         <a id="modalDownloadBtn" href="#" download class="modal-download-btn">Download</a>
+        <a id="modalSecondaryDownloadBtn" href="#" download class="modal-download-btn modal-secondary-download-btn" hidden>Download Thermal</a>
+        <button id="modalSplitBtn" class="modal-split-btn" type="button" aria-pressed="false">
+          <span>Side-by-Side</span>
+        </button>
+        <button id="modalSyncBtn" class="modal-sync-btn is-active" type="button" aria-pressed="true" hidden>
+          <span>Sync Camera</span>
+        </button>
+        <select id="modalCompareSelect" class="modal-compare-select" aria-label="Secondary comparison model" hidden></select>
         <button id="modalDeployBtn" class="modal-deploy-btn">
           <span>Deploy to Mobile</span>
         </button>
@@ -201,7 +238,7 @@
       <summary style="cursor: pointer; font-weight: 600; color: #f8fafc; outline: none;">References &amp; Attribution</summary>
       <ul style="margin: 8px 0 2px; padding-left: 16px; line-height: 1.5; text-align: left;">
         <li>3D Engine &amp; Mesh Compression: <a href="https://modelviewer.dev/" target="_blank" rel="noopener">Google &lt;model-viewer&gt;</a>, <a href="https://threejs.org/" target="_blank" rel="noopener">Three.js</a>, <a href="https://github.com/google/draco" target="_blank" rel="noopener">Google Draco 1.5.6</a></li>
-        <li>Point Clouds &amp; Solar Ephemeris: <a href="https://github.com/potree/potree" target="_blank" rel="noopener">Potree 2.0</a> (Sch&uuml;tz, 2016), <a href="https://huggingface.co/datasets/kaiser-1/pi3x" target="_blank" rel="noopener">Pi3X Reconstructions</a>, Spencer (1971) <em>Search</em> 2(5):172</li>
+        <li>Point Clouds, Thermal 3D &amp; Solar Ephemeris: <a href="https://github.com/potree/potree" target="_blank" rel="noopener">Potree 2.0</a> (Sch&uuml;tz, 2016), <a href="https://huggingface.co/datasets/kaiser-1/pi3x" target="_blank" rel="noopener">Pi3X Reconstructions</a>, LoopViM + MoGe-3 + HT-203U Radiometric 3D, Spencer (1971) <em>Search</em> 2(5):172</li>
         <li>Desktop Tools &amp; Geometry: Dr. Andrew Marsh (<a href="https://andrewmarsh.com/" target="_blank" rel="noopener">andrewmarsh.com</a>), <a href="https://jax-js.com/" target="_blank" rel="noopener">jax-js</a>, Gielis (2003) <em>Am. J. Bot.</em> 90(3)</li>
         <li>Gallery UI &amp; Streaming Relay: <a href="https://vuejs.org/" target="_blank" rel="noopener">Vue.js 3</a>, <a href="https://github.com/nwtgck/piping-server" target="_blank" rel="noopener">Piping Server (ppng.io)</a> &middot; <a href="cv/cv.html">Portfolio Index</a></li>
       </ul>

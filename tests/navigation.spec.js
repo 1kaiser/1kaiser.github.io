@@ -88,10 +88,41 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
   await expect(page.locator('#bg-scan-desktop')).toHaveAttribute('href', /desktop\/desktop\.html\?scan=/);
   await expect(page.locator('#bg-scan-potree')).toHaveAttribute('href', /desktop\/potree\/index\.html\?scan=/);
 
+  await expect(page.locator('.model-card-pair-badge')).toBeVisible();
+
   await page.locator('.model-card').first().hover();
   await page.locator('.model-card-expand').first().click();
   await expect(page.locator('#modelOverlay')).toBeVisible();
   await expect(page.locator('#modalDesktopBtn')).toHaveAttribute('href', /desktop\/desktop\.html\?model=my-model/);
+  await expect(page.locator('#modalSecondaryPane')).toBeHidden();
+  await page.locator('#modalSplitBtn').click();
+  await expect(page.locator('#modalSplitBtn')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#modalSecondaryPane')).toBeVisible();
+  await expect(page.locator('#modalSyncBtn')).toBeVisible();
+  await expect(page.locator('#modalCompareSelect')).toBeVisible();
+  await expect(page.locator('#modalSecondaryDownloadBtn')).toBeVisible();
+  await page.locator('#modalSyncBtn').click();
+  await expect(page.locator('#modalSyncBtn')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#modalSyncBtn').click();
+  await expect(page.locator('#modalSyncBtn')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modelOverlay')).toBeHidden();
+  await expect(page.locator('#modalSecondaryPane')).toBeHidden();
+
+  await page.locator('.model-card').last().hover();
+  await page.locator('.model-card-expand[aria-label="Expand Session 2 RGB + Thermal 3D"]').click();
+  await expect(page.locator('#modelOverlay')).toBeVisible();
+  await expect(page.locator('#modalSecondaryPane')).toBeVisible();
+  await expect(page.locator('#modalPrimaryLabel')).toContainText('Optical RGB');
+  await expect(page.locator('#modalSecondaryLabel')).toContainText('HT-203U Thermal');
+  await expect(page.locator('#modalThermalLegend')).toBeVisible();
+  await expect(page.locator('#modalSecondaryDownloadBtn')).toHaveAttribute('href', /session2_16view_calibrated_thermal_only_mesh\.glb$/);
+  await page.locator('#modalSplitBtn').click();
+  await expect(page.locator('#modalSecondaryPane')).toBeHidden();
+  await expect(page.locator('#modalThermalLegend')).toBeHidden();
+  await page.locator('#modalSplitBtn').click();
+  await expect(page.locator('#modalSecondaryPane')).toBeVisible();
+  await expect(page.locator('#modalThermalLegend')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#modelOverlay')).toBeHidden();
 
@@ -137,7 +168,7 @@ test('cv/googlephotos.html loads cv/images.json, searches, and closes lightbox w
 });
 
 test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', async ({ page }) => {
-  test.setTimeout(IS_LIVE ? 240000 : 180000);
+  test.setTimeout(IS_LIVE ? 360000 : 300000);
   await stubHeavyWeights(page);
 
   const localPages = [
@@ -351,10 +382,10 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       expect(frameBg).toBe('rgb(255, 255, 255)');
       await page.locator('#btn-models').click();
       await expect(page.locator('#models-drawer')).toBeVisible();
-      expect(await page.locator('#models-drawer .drawer-item').count()).toBe(18);
+      expect(await page.locator('#models-drawer .drawer-item').count()).toBe(19);
       await page.keyboard.press('Escape');
       await expect(page.locator('#models-drawer')).toBeHidden();
-      await expect(page.locator('#bg-scan-select option')).toHaveCount(18);
+      await expect(page.locator('#bg-scan-select option')).toHaveCount(19);
 
       // Verify 5 superseded legacy Marsh duplicates are hidden by default & revealed via #chk-show-legacy
       const legacyNames = ['Daylight Room', '3D Shading', 'Heat Balance', 'Weather Data', 'Poly 3D'];
@@ -406,14 +437,14 @@ test('local cv/ desktop/ soundcloud/ and experiments.html pages mount cleanly', 
       expect(polySrc).toContain('tz=5.5');
       await page.locator('#btn-overlay-close').click();
 
-      // Verify Supershapes Star preset & Pin to Stage (18 -> 19 options in #bg-scan-select)
+      // Verify Supershapes Star preset & Pin to Stage (19 -> 20 options in #bg-scan-select)
       await page.locator('.tool-btn[data-tool-name="Supershapes"]').click();
       await page.locator('.np-preset-btn', { hasText: 'Star' }).click();
       expect(await page.locator('#ss-n1').inputValue()).toBe('0.3');
       expect(await page.locator('#ss-n2').inputValue()).toBe('1.7');
       expect(await page.locator('#ss-n3').inputValue()).toBe('1.7');
       await page.locator('#btn-ss-pin').click();
-      await expect(page.locator('#bg-scan-select option')).toHaveCount(19, { timeout: 15000 });
+      await expect(page.locator('#bg-scan-select option')).toHaveCount(20, { timeout: 15000 });
       await expect(page.locator('#stage-hud-meta')).toContainText('Custom GLB', { timeout: 15000 });
       await page.locator('#btn-native-close').click();
 

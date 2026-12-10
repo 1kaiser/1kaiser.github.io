@@ -35,7 +35,7 @@ This project leverages several key technologies and AI assistance:
     *   Interactive display using Google `<model-viewer>`.
     *   **Bento-style layout**: Models are presented in a modern, responsive grid.
     *   **Interactive Loading**: Models load on interaction to optimize performance.
-    *   **Modal View**: Detailed view with AR support and download options.
+    *   **Synchronized Side-by-Side Modal View**: Enlarged preview modal with bidirectional camera-locked split-screen comparison (including the Session 2 16-View LoopViM + MoGe-3 Optical RGB & HT-203U Thermal 3D mesh pair with Inferno °C colorbar), click-to-measure, AR support, and dual GLB downloads (`?model=session2-thermal-3d`).
 *   **SoundCloud Playback Rewind**:
     *   Visualizes top tracks from SoundCloud in a bento-style grid.
     *   Includes track artwork, titles, and artists with direct links to SoundCloud.
