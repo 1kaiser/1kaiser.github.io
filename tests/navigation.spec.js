@@ -68,7 +68,7 @@ test('homepage navigation, CSP/Piping fixes, and References footer', async ({ pa
     '/proccessing_sketches/',
     '/Positive/',
     '/ResearchHabbit/',
-    '/moge2_solv3r/',
+    '/moge2_loopvim/',
     '/grainloop-edge/'
   ];
 
@@ -617,28 +617,38 @@ test('all 11 linked sub-repository GitHub Pages deployments (live)', async ({ pa
       await page.locator('#viewMap').click();
       await expect(page.locator('#mapCanvas')).toBeVisible();
     }},
-    { path: '/moge2_solv3r/', checkRef: async () => {
+    { path: '/moge2_loopvim/', checkRef: async () => {
       await expect(page.locator('#modelSourceSelect')).toHaveValue('hf');
-      await expect(page.locator('#backendSelect')).toHaveValue('litert');
-      await expect(page.locator('#pipelineModeSelect')).toHaveCount(0);
-      await expect(page.locator('#modeMoge3Btn')).toHaveCount(0);
-      await expect(page.locator('#modeDp2Btn')).toHaveCount(0);
-      await expect(page.locator('#framesGrid .frame-tile')).toHaveCount(4);
-      await expect(page.locator('#exportGlbBtn')).toBeVisible();
-      await expect(page.locator('#toggleRenderStyleBtn')).toBeVisible();
+      await expect(page.locator('#depthModelSelect')).toHaveValue('moge3');
+      await expect(page.locator('#depthModelSelect option[value="moge2"]')).toHaveCount(1);
+      await expect(page.locator('#viewModeSelect option[value="4"]')).toHaveCount(1);
+      await expect(page.locator('#viewModeSelect option[value="16"]')).toHaveCount(1);
+      await expect(page.locator('#framesGrid .frame-tile')).toHaveCount(4, { timeout: 25000 });
+      await expect(page.locator('#dlRgbGlbBtn')).toBeVisible();
+      await expect(page.locator('#dlThOnlyGlbBtn')).toBeVisible();
+      await expect(page.locator('#dlPlyBtn')).toBeVisible();
+      await expect(page.locator('#downloadSkillBtn')).toBeVisible();
       const apiInfo = await page.evaluate(() => ({
-        version: window.SOLV3R_AGENT_API?.version,
-        hasExportGlb: typeof window.SOLV3R_AGENT_API?.exportTexturedMeshGlb === 'function',
-        hasSetRenderStyle: typeof window.SOLV3R_AGENT_API?.setRenderStyle === 'function',
+        version: window.LOOPVIM_AGENT_API?.version,
+        hasGetSkill: typeof window.LOOPVIM_AGENT_API?.getSkillMarkdown === 'function',
+        hasRun: typeof window.LOOPVIM_AGENT_API?.runPipeline === 'function',
+        hasExportGlb: typeof window.LOOPVIM_AGENT_API?.exportGlb === 'function',
+        hasExportPly: typeof window.LOOPVIM_AGENT_API?.exportPly === 'function',
+        hasSplit: typeof window.LOOPVIM_AGENT_API?.setSplitRatio === 'function',
+        embeddedSkillLen: (document.getElementById('loopvim-agent-skill')?.textContent || '').trim().length,
       }));
-      expect(apiInfo.version).toBe('2.1.0');
+      expect(apiInfo.version).toBe('1.0.0');
+      expect(apiInfo.hasGetSkill).toBe(true);
+      expect(apiInfo.hasRun).toBe(true);
       expect(apiInfo.hasExportGlb).toBe(true);
-      expect(apiInfo.hasSetRenderStyle).toBe(true);
+      expect(apiInfo.hasExportPly).toBe(true);
+      expect(apiInfo.hasSplit).toBe(true);
+      expect(apiInfo.embeddedSkillLen).toBeGreaterThan(500);
       await page.locator('#refsBtn').click();
       await expect(page.locator('#refsModal')).toHaveClass(/open/);
-      await expect(page.locator('#refsModal')).toContainText('Solv3R');
+      await expect(page.locator('#refsModal')).toContainText('LoopViM');
+      await expect(page.locator('#refsModal')).toContainText('MoGe-3');
       await expect(page.locator('#refsModal')).toContainText('MoGe-2');
-      await expect(page.locator('#refsModal')).not.toContainText('Depth Pro');
       await page.keyboard.press('Escape');
       await expect(page.locator('#refsModal')).not.toHaveClass(/open/);
     }},
